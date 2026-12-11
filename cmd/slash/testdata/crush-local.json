@@ -1,0 +1,15 @@
+{
+  "providers": {
+    "llama": {
+      "base_url": "http://127.0.0.1:8080/v1",
+      "models": [{"id": "bonsai-fixture"}]
+    },
+    "ollama": {
+      "base_url": "http://localhost:11434/v1",
+      "models": [{"id": "qwen-fixture"}]
+    }
+  },
+  "models": {
+    "large": {"provider": "ollama", "model": "qwen-fixture"}
+  }
+}

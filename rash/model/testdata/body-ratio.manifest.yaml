@@ -1,0 +1,13 @@
+name: qwen35-4b-body-ratio
+contract: body-ratio
+version: 1
+command: [game, run, native-human-action]
+directory: /checkout
+environment:
+  ADAPTER_MODE: eval
+pins:
+  - file: /weights/adapter.safetensors
+    sha256: dd57b004e67b3efcdfb1bf5a879d46607d9e607b3c4d9032413802a03e1cf7c9
+  - file: /weights/readout.safetensors
+    sha256: 7ff88786a1d31f1a287206277b7320914cc855b00a5bd26f9f2943d7e78f1aa0
+gate: /gates/body-ratio.json

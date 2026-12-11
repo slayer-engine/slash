@@ -1,0 +1,12 @@
+{
+  "providers": {
+    "cloud": {
+      "base_url": "https://api.example.invalid/v1",
+      "api_key": "sk-fixture-secret-never-print",
+      "models": [{"id": "cloud-fixture"}]
+    }
+  },
+  "models": {
+    "large": {"provider": "cloud", "model": "cloud-fixture"}
+  }
+}

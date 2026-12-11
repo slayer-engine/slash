@@ -1,0 +1,39 @@
+fingerprint 2
+commit 60fcd2c3c87b2c62afa84c9db7573cff7058c8ef
+tree 71a28957e4ee2efb0b3d1caf2913aa4b92abd95b
+dirty false
+package cmd/slash code 25597 tests 15678 statements 11112 covered 8967 coverage 80.7 declared 594 packages-passed 1
+package cmd/slash/codebase code 527 tests 109 statements 235 covered 101 coverage 43.0 declared 5 packages-passed 1
+package cmd/slash/incoming code 673 tests 484 statements 230 covered 177 coverage 77.0 declared 17 packages-passed 1
+package cmd/slash/incoming/mocks code 205 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package cmd/slash/mocks code 146 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/bench code 193 tests 563 statements 43 covered 42 coverage 97.7 declared 27 packages-passed 1
+package rash/bench/mocks code 56 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/check code 308 tests 1148 statements 66 covered 61 coverage 92.4 declared 48 packages-passed 1
+package rash/check/mocks code 93 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/contract code 90 tests 289 statements 10 covered 10 coverage 100.0 declared 17 packages-passed 1
+package rash/contract/bodyratio code 488 tests 1099 statements 151 covered 150 coverage 99.3 declared 47 packages-passed 1
+package rash/contract/camerafilm code 248 tests 184 statements 91 covered 76 coverage 83.5 declared 5 packages-passed 1
+package rash/contract/humanpatch code 600 tests 223 statements 255 covered 219 coverage 85.9 declared 8 packages-passed 1
+package rash/contract/mocks code 211 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/edits code 1051 tests 2464 statements 324 covered 250 coverage 77.2 declared 62 packages-passed 1
+package rash/edits/mocks code 124 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/model code 664 tests 1855 statements 169 covered 169 coverage 100.0 declared 67 packages-passed 1
+package rash/model/mocks code 169 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/setdoc code 667 tests 1094 statements 250 covered 206 coverage 82.4 declared 115 packages-passed 1
+total code 32110 tests 25190 statements 12936 covered 10428 coverage 80.6 declared 1012 packages-passed 12 packages 19
+sha256 c289a944f544bc2310d0157921d717f52fa15dfbaf25eb2bdfa67ecd34ef865f
+
+unhashed
+timing cmd/slash 31.526s
+timing cmd/slash/codebase 0.168s
+timing cmd/slash/incoming 1.084s
+timing rash/bench 0.208s
+timing rash/check 0.750s
+timing rash/contract 0.154s
+timing rash/contract/bodyratio 0.922s
+timing rash/contract/camerafilm 0.137s
+timing rash/contract/humanpatch 0.773s
+timing rash/edits 0.696s
+timing rash/model 0.264s
+timing rash/setdoc 0.198s

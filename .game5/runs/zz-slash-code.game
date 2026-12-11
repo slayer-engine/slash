@@ -1,0 +1,2 @@
+slash-code-unit . :: go test -p 2 ./cmd/slash/codebase
+slash-code-check . :: go test -p 2 ./cmd/slash ./cmd/slash/codebase -run TestCode|TestScript|TestNamesGive|TestMutationSelection|TestRelatedUses|TestCoverageJoins|TestRecordedSelects|Example_code|Example_script|TestShellEntry|TestSlashStartup

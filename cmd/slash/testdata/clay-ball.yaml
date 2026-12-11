@@ -1,0 +1,36 @@
+$schema: https://github.com/janearc/slayer/schemas/ecosystem-v2.json
+scene:
+  name: clay ball
+  setting: space
+  light: none
+  set:
+    things: {}
+  film:
+    width: 160
+    height: 120
+    rays: 2
+    wide: 44
+    exposure: 1
+  cameras:
+    front:
+      location: {at: [0, -4, 0]}
+      orientation: {look_at: [0, 0, 0]}
+  world:
+    unit: 1
+    materials:
+      clay:
+        colour: {srgb_linear: [0.46, 0.21, 0.13]}
+        source: eye
+    spheres:
+      clay ball:
+        material: clay
+        middle: [0, 0, 0]
+        radius: 1
+        source: eye
+    lamps:
+      key:
+        at: [-3, -4, 4]
+        temperature: 5000
+        strength: 45
+        radius: 0.3
+        source: eye

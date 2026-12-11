@@ -1,0 +1,31 @@
+# A lofted Hatzegopteryx standing on the ground on all fours, its wings
+# folded and its lower jaw open, from the standing and gape keys of its
+# reptile book.
+"$schema": https://github.com/janearc/slayer/schemas/ecosystem-v2.json
+scene:
+  name: Hatzegopteryx standing, jaw open
+  seed: 241
+  setting: space
+  light: none
+  recipes:
+    pterosaur: {animal: {family: reptile, file: ./hatz-standing-profiles.yaml, species: hatzegopteryx, study: detailed}}
+  set:
+    things:
+      animal: {recipe: pterosaur, seed: 241, east: 0, north: 0}
+  film: {width: 64, height: 48, rays: 1, wide: 40}
+  cameras:
+    side:
+      location: {at: [0.5, -12, 2]}
+      orientation: {look_at: [0.5, 0, 1.8]}
+  world:
+    unit: 1
+    sky:
+      horizon: {srgb_linear: [0.10, 0.14, 0.17]}
+      zenith: {srgb_linear: [0.18, 0.23, 0.28]}
+      ground: {srgb_linear: [0.05, 0.07, 0.08]}
+      source: eye
+    suns:
+      study-light:
+        toward: [0.4, -0.6, 0.69]
+        colour: {srgb_linear: [1.35, 1.32, 1.26]}
+        source: eye

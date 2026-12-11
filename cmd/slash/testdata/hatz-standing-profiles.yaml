@@ -1,0 +1,70 @@
+# The reptile book for hatz-standing.yaml: one pterosaur row, the lofted
+# Hatzegopteryx standing on all fours with its wings folded and its lower
+# jaw open by 0.6 radians. The other numbers are the built-in book's.
+profiles:
+  - kind: hatzegopteryx
+    scaffold: pterosaur
+    status: picked
+    by: Hatzegopteryx study
+    date: '2026-11-24'
+    phase: 0
+    standing: true
+    gape: 0.6
+    fold: 0.5
+    seconds: 0
+    # Shoulder, open wrist, folded wrist; z is the positive side.
+    wing:
+      - [0.32, 2.70, 0.36]
+      - [0.15, 2.80, 2.70]
+      - [1.08, 0.10, 0.76]
+    wing-lengths: [1.35, 1.45, 2.85]
+    # Cage wing: shoulder, open and folded wrists, open and folded tip
+    # offsets.
+    cage-wing:
+      - [0.16, 2.77, 0.34]
+      - [0.10, 2.75, 2.64]
+      - [0.55, 0.12, 0.90]
+      - [-0.35, 0.12, 2.18]
+      - [-0.60, 2.05, 0.20]
+    cage-wing-lengths: [1.22, 1.63, 1.25, 1.0]
+    cage-leg:
+      - [-0.75, 2.55, 0.30]
+      - [-1.00, 1.55, 0.60]
+      - [-0.62, 0.06, 0.45]
+    cage-leg-lengths: [1.18, 1.40]
+    cage-bends:
+      - [0.40, 0.20, 0.15]
+      - [-0.10, 0.25, 0.10]
+      - [-0.45, 0.05, 0.10]
+    # Three independently authored representations; these stations and
+    # masses are illustrative rather than measurements of soft tissue.
+    body:
+      - [-1.25, 2.55, 0, 0.04, 0.05]
+      - [-0.90, 2.62, 0, 0.31, 0.27]
+      - [-0.35, 2.68, 0, 0.45, 0.36]
+      - [0.30, 2.70, 0, 0.38, 0.31]
+      - [0.65, 2.85, 0, 0.25, 0.22]
+      - [0.90, 3.20, 0, 0.19, 0.18]
+      - [1.18, 3.60, 0, 0.16, 0.14]
+      - [1.45, 3.90, 0, 0.14, 0.13]
+    cage:
+      - [-1.30, 2.54, 0.04, 0.04]
+      - [-0.92, 2.58, 0.29, 0.25]
+      - [-0.28, 2.68, 0.43, 0.34]
+      - [0.30, 2.73, 0.35, 0.29]
+      - [0.65, 2.98, 0.22, 0.19]
+      - [1.05, 3.49, 0.17, 0.15]
+      - [1.52, 3.89, 0.20, 0.18]
+      - [1.85, 3.95, 0.29, 0.24]
+      - [2.48, 3.82, 0.22, 0.18]
+      - [3.47, 3.59, 0.07, 0.06]
+      - [3.82, 3.48, 0.015, 0.015]
+    density:
+      - [-0.80, 0, 0, 0.35, 0.20, 0.16, 0.95]
+      - [-0.38, 0.015, 0, 0.45, 0.24, 0.21, 1.10]
+      - [0.02, 0.025, 0, 0.30, 0.20, 0.16, 0.95]
+      - [0.32, 0.07, 0, 0.28, 0.13, 0.10, 0.90]
+      - [0.63, 0.11, 0, 0.25, 0.11, 0.085, 0.90]
+      - [0.88, 0.14, 0, 0.23, 0.15, 0.11, 1.02]
+      - [1.10, 0.11, 0, 0.24, 0.105, 0.08, 0.85]
+      - [1.33, 0.08, 0, 0.20, 0.065, 0.055, 0.80]

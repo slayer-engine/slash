@@ -1,0 +1,41 @@
+package edits_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/slayer-engine/slash/rash/model"
+)
+
+// otherElapsed is a time that is not the fixture's.
+const otherElapsed = 14200 * time.Millisecond
+
+func TestElapsedIsTheTimeTheReplyTook(t *testing.T) {
+	rig := newFixture(t)
+	first := document(t, firstScene)
+	session := rig.begin(first)
+	turn := rig.ask(session, appliedScript(t, first, document(t, secondScene)))
+	if want := replayMillis * time.Millisecond; turn.Elapsed() != want {
+		t.Errorf("elapsed %v, want %v", turn.Elapsed(), want)
+	}
+}
+
+func TestElapsedIsTheRepliesAndNotAFixedTime(t *testing.T) {
+	rig := newFixture(t)
+	first := document(t, firstScene)
+	session := rig.begin(first)
+	play := appliedScript(t, first, document(t, secondScene))
+	var err error
+	play.reply, err = model.NewReply(raw(replyRaw), checkpointName,
+		otherElapsed)
+	if err != nil {
+		t.Fatalf("NewReply: %v", err)
+	}
+	turn, err := rig.attempt(session, play)
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if turn.Elapsed() != otherElapsed {
+		t.Errorf("elapsed %v, want %v", turn.Elapsed(), otherElapsed)
+	}
+}

@@ -1,0 +1,2 @@
+# The shell and its renderer read the same settings and scene contracts.
+slash . :: go build -o bin/ ./cmd/slash

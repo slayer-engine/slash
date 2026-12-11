@@ -1,0 +1,23 @@
+{
+  "providers": {
+    "cloud": {
+      "type": "openai",
+      "base_url": "https://api.example.invalid/v1",
+      "api_key": "sk-fixture-secret-never-print",
+      "models": [{"id": "cloud-fixture"}]
+    },
+    "bonsai": {
+      "type": "llamacpp",
+      "base_url": "http://localhost:8080",
+      "models": [{"id": "bonsai-fixture"}]
+    }
+  },
+  "hooks": {
+    "pre_model_use": [
+      {"name": "start bonsai", "matcher": "^bonsai/",
+       "command": "/fixture/start-bonsai.sh", "timeout": 60},
+      {"matcher": "^cloud/", "command": "/fixture/never-for-bonsai.sh"}
+    ],
+    "SessionStart": [{"command": "/fixture/not-a-model-hook.sh"}]
+  }
+}
