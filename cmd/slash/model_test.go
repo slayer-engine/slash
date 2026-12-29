@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -11,28 +14,31 @@ import (
 // that must never answer.
 func manufactory(t *testing.T) string {
 	root := t.TempDir()
-	put(t, root, "manufactory/manufacture/PACKAGE.md",
+	put(t, root, "manufacture/PACKAGE.md",
 		"# manufacture\n\nrg search terms: manufactory, kind\n")
-	put(t, root, "manufactory/manufacture/animals/whales/PACKAGE.md",
+	put(t, root, "manufacture/animals/whales/PACKAGE.md",
 		"# manufacture/animals/whales\n\nrg search terms: whale, "+
 			"orca, cetacean\n")
-	put(t, root, "manufactory/manufacture/animals/whales/profiles.yaml",
+	put(t, root, "manufacture/animals/whales/profiles.yaml",
 		"profiles:\n  - kind: orca\n    form: orca\n")
-	put(t, root, "manufactory/manufacture/animals/seals/PACKAGE.md",
+	put(t, root, "manufacture/animals/seals/PACKAGE.md",
 		"# manufacture/animals/seals\n\nrg search terms: seal, walrus\n")
-	put(t, root, "manufactory/manufacture/animals/seals/profiles.yaml",
+	put(t, root, "manufacture/animals/seals/profiles.yaml",
 		"profiles:\n  - kind: harbor-seal\n  - kind: walrus\n")
-	put(t, root, "manufactory/manufacture/animals/pups/PACKAGE.md",
+	put(t, root, "manufacture/animals/pups/PACKAGE.md",
 		"# manufacture/animals/pups\n\nrg search terms: pinniped\n")
-	put(t, root, "manufactory/manufacture/animals/pups/pup-profiles.yaml",
+	put(t, root, "manufacture/animals/pups/pup-profiles.yaml",
 		"profiles:\n  - kind: walrus-pup\n")
-	put(t, root, "manufactory/manufacture/testdata/PACKAGE.md",
+	put(t, root, "manufacture/testdata/PACKAGE.md",
 		"# testdata\n\nrg search terms: cetacean\n")
 	return root
 }
 
-// TestModelsByTerms: a term in a package's search terms gives that
-// package and every kind its book holds.
+// TestModelsByTerms
+//
+//	tests: models, finder.ask
+//	behaviour: a term in a package's search terms gives that package and its kinds
+//	added: 2026-12-09
 func TestModelsByTerms(t *testing.T) {
 	got, err := models(manufactory(t), "Cetacean", nil)
 	want := []section{{"animals/whales", []string{"orca"}}}
@@ -41,9 +47,11 @@ func TestModelsByTerms(t *testing.T) {
 	}
 }
 
-// TestModelsByKind: a package that matches by one of its kinds alone
-// gives only the kinds that match; one that matches by its terms gives
-// all of them.
+// TestModelsByKind
+//
+//	tests: models, finder.ask
+//	behaviour: a package matching by a kind alone gives only the kinds that match
+//	added: 2026-12-09
 func TestModelsByKind(t *testing.T) {
 	got, err := models(manufactory(t), "walrus", nil)
 	want := []section{{"animals/pups", []string{"walrus-pup"}},
@@ -53,8 +61,11 @@ func TestModelsByKind(t *testing.T) {
 	}
 }
 
-// TestModelsKindNames: kind names the code gives that no book holds are
-// the manufactory's own, and only those that hold the term.
+// TestModelsKindNames
+//
+//	tests: models, matching
+//	behaviour: kind names no book holds are the manufactory's own, when they hold the term
+//	added: 2026-12-09
 func TestModelsKindNames(t *testing.T) {
 	names := []string{"boat-ferry", "boat-sampan", "tower"}
 	got, err := models(manufactory(t), "boat", names)
@@ -65,8 +76,12 @@ func TestModelsKindNames(t *testing.T) {
 	}
 }
 
-// TestModelsNothing says what it says when nothing matches. testdata
-// holds "cetacean" and is not asked.
+// TestModelsNothing
+//
+//	tests: models, render
+//	behaviour: a term nothing holds gives no answer, and testdata is never asked
+//	added: 2026-12-09
+//	anti-test of: TestModelsByTerms
 func TestModelsNothing(t *testing.T) {
 	got, err := models(manufactory(t), "zeppelin", nil)
 	none := `nothing in the manufactory says "zeppelin"`
@@ -84,19 +99,42 @@ func TestModelsNothing(t *testing.T) {
 	}
 }
 
-// TestModelsBadBook refuses a broken profile book without publishing
-// matches from the earlier part of the search.
+// TestModelsBadBook
+//
+//	tests: models, profileKinds
+//	behaviour: the walrus query that finds matches is refused with none once a book is broken
+//	added: 2026-12-09
+//	anti-test of: TestModelsByKind
 func TestModelsBadBook(t *testing.T) {
+	// A models that skipped a book it could not read passes the positive
+	// and returns matches here.
 	root := manufactory(t)
-	put(t, root, "manufactory/manufacture/animals/whales/profiles.yaml",
+	if found, err := models(root, "walrus", nil); err != nil || found == nil {
+		t.Fatalf("the unbroken query gave %v, %v", found, err)
+	}
+	put(t, root, "manufacture/animals/whales/profiles.yaml",
 		"profiles: [unclosed\n")
 	got, err := models(root, "walrus", nil)
 	if err == nil || got != nil {
 		t.Fatalf("models with a broken profile book = %v, %v", got, err)
 	}
+	if _, err := models(filepath.Join(root, "nothing"), "walrus", nil); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("models of a missing manufactory gave %v", err)
+	}
+	if _, err := profileKinds(filepath.Join(root, "[")); !errors.Is(err, filepath.ErrBadPattern) {
+		t.Errorf("profileKinds of a bad pattern gave %v", err)
+	}
+	put(t, root, "manufacture/shut/x-profiles.yaml/keep", "x\n")
+	if _, err := profileKinds(filepath.Join(root, "manufacture", "shut")); err == nil {
+		t.Error("profileKinds read a folder as a book")
+	}
 }
 
-// TestRender prints a section as the brief shows it.
+// TestRender
+//
+//	tests: render
+//	behaviour: a section prints as its label and items, or as matching with no kinds
+//	added: 2026-12-09
 func TestRender(t *testing.T) {
 	got := render([]section{{"animals/whales", []string{"orca"}},
 		{"lonely", nil}}, "none")

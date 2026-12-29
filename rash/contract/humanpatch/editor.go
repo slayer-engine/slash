@@ -30,7 +30,19 @@ const instruction = "Extract only explicit requests for adult human dimensions a
 	"Keep left and right anatomical. Do not convert diameter to radius."
 
 // Editor applies the downloaded extractor's absolute constructor patch.
-type Editor struct{}
+// Reader reads every set file the editor checks. A nil Reader reads with
+// slayer's own, set.DefaultReader, so the zero Editor is ready to use.
+type Editor struct {
+	Reader set.Reader
+}
+
+// reader is the Reader the editor reads set files with.
+func (editor Editor) reader() set.Reader {
+	if editor.Reader == nil {
+		return set.DefaultReader()
+	}
+	return editor.Reader
+}
 
 // Name is the name recorded with a model turn.
 func (Editor) Name() string { return Name }
@@ -42,8 +54,8 @@ func (Editor) Version() int { return Version }
 func (Editor) Instruction() string { return instruction }
 
 // Cut reports the writable controls and their current constructor values.
-func (Editor) Cut(doc *setdoc.Document) (*contract.State, error) {
-	slots, err := locate(doc)
+func (editor Editor) Cut(doc *setdoc.Document) (*contract.State, error) {
+	slots, err := locate(doc, editor.reader())
 	if err != nil {
 		return nil, err
 	}
@@ -130,15 +142,12 @@ func (Editor) Parse(raw []byte, state *contract.State) (contract.Action, error) 
 	if err := wire.Canonicalize(); err != nil {
 		return nil, fmt.Errorf("human-patch needs one JSON object with unique keys: %w", err)
 	}
-	if wire.Kind() != '{' {
+	var fields map[string]jsontext.Value
+	if wire.Kind() != '{' || json.Unmarshal(wire, &fields) != nil {
 		return nil, fmt.Errorf("human-patch needs a JSON object")
 	}
 	allowed, err := available(state)
 	if err != nil {
-		return nil, err
-	}
-	var fields map[string]jsontext.Value
-	if err := json.Unmarshal(wire, &fields); err != nil {
 		return nil, err
 	}
 	values, err := checkedValues(fields, allowed)
@@ -176,8 +185,10 @@ func checkedValues(fields map[string]jsontext.Value,
 }
 
 // Resolve applies every admissible value atomically and returns the
-// actual paths changed, including a formerly empty parent mapping.
-func (Editor) Resolve(doc *setdoc.Document, action contract.Action) (*setdoc.Document, []string, error) {
+// actual paths changed, including a formerly empty parent mapping. It
+// reads the result through the editor's Reader and refuses what that
+// reader refuses.
+func (editor Editor) Resolve(doc *setdoc.Document, action contract.Action) (*setdoc.Document, []string, error) {
 	answer, ok := action.(*edit)
 	if !ok || answer == nil {
 		return nil, nil, fmt.Errorf("human-patch needs its own parsed action")
@@ -185,7 +196,7 @@ func (Editor) Resolve(doc *setdoc.Document, action contract.Action) (*setdoc.Doc
 	if answer.Empty() {
 		return doc, nil, nil
 	}
-	slots, err := locate(doc)
+	slots, err := locate(doc, editor.reader())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -197,7 +208,8 @@ func (Editor) Resolve(doc *setdoc.Document, action contract.Action) (*setdoc.Doc
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := set.Read(written.Name(), written.Bytes()); err != nil {
+	_, err = editor.reader().Read(written.Name(), written.Bytes())
+	if err != nil {
 		return nil, nil, err
 	}
 	return written, paths, nil

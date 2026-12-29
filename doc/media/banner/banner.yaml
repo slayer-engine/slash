@@ -1,0 +1,8 @@
+$schema: https://github.com/janearc/slayer/schemas/job-v1.json
+# The banner of slash. It is the left 2000 of these 2720 pixels, which are symmetrical about the line one
+# looks along. It was drawn three times over at twice this size and joined, so that no grain is left.
+scene: {set: banner.set.yaml}
+renderer: gpu-native
+film: {width: 2720, height: 800, rays: 3, wide: 62.710740}
+camera: {name: banner}
+at: {value: 1, unit: s}

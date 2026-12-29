@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/janearc/puzzlemouth/pzm"
 	"github.com/reeflective/readline"
@@ -43,20 +44,38 @@ type shell struct {
 	// tools makes what a configured checkpoint's command is run and
 	// verified with; tests give mocks.
 	tools loopTools
+	// manufactory finds the manufactory module the checkout requires.
+	manufactory *manufactoryLookup
+	// git answers the questions startup asks of the checkout's remotes.
+	git incoming.Git
+	// mcpPreferred is the address the MCP server tries first when none is
+	// given; empty means defaultMCPListen.
+	mcpPreferred string
+	// startupBudget is how long startup waits on git.
+	startupBudget time.Duration
 	// nativeModelCall lets local service fixtures supply their own admission.
 	nativeModelCall nativeRequestCall
+	// drawer draws the sets a rash saves; nil means the render queue.
+	// Tests give a mock.
+	drawer Drawer
 }
 
 // reader asks for one line under a prompt. It gives io.EOF when there are
 // no more.
 type reader func(prompt string) (string, error)
 
+// shellTools is the tools a shell opens with. It is the real ones; tests
+// that run slash from the outside replace it.
+var shellTools loopTools = realTools
+
 // open is a shell at start, inside the checkout at root. Its commands are
 // slash's own, then charm.land/turtle's coreutils run in this process,
 // then whatever is on PATH. stdin is what commands read, nil for none.
 func open(root, start string, stdin io.Reader, out io.Writer, options ...interp.RunnerOption) (*shell, error) {
-	inside := &shell{root: root, out: out, views: []view{newTaxaView(root)},
-		tools: realTools}
+	inside := &shell{root: root, out: out, tools: shellTools,
+		git: incoming.NewExec(root), startupBudget: startupBudget}
+	inside.manufactory = newManufactoryLookup(root, &inside.tools)
+	inside.views = []view{newTaxaView(root, inside.manufactory)}
 	defaults := []interp.RunnerOption{interp.Dir(start),
 		interp.StdIO(stdin, out, os.Stderr),
 		interp.StatHandler(inside.stat),

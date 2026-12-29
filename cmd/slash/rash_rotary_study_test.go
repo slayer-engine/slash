@@ -14,6 +14,11 @@ import (
 	"github.com/slayer-engine/slayer/set"
 )
 
+// TestRotaryStudyBuildsExactlyTheRequestedNativeModules
+//
+//	tests: buildRotaryStudy, checkRotaryStudy
+//	behaviour: each supported rotor count builds and frames, and no other count builds
+//	added: 2026-12-09
 func TestRotaryStudyBuildsExactlyTheRequestedNativeModules(t *testing.T) {
 	for _, count := range []int{1, 5, 16, 29, manufacture.MaxRotaryStudyRotors} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
@@ -74,6 +79,11 @@ func checkRotaryFraming(t *testing.T, mechanism, scene []byte, bounds maths.Box)
 	}
 }
 
+// TestRotaryStudyStagesSixteenConnectedAndMovingRotors
+//
+//	tests: buildRotaryStudy, checkRotaryStudy, saveGeneratedEngine
+//	behaviour: sixteen rotors sit in one axial stack and move, and a missing part fails the check
+//	added: 2026-12-09
 func TestRotaryStudyStagesSixteenConnectedAndMovingRotors(t *testing.T) {
 	const count = 16
 	raw, scene, err := buildRotaryStudy(count)

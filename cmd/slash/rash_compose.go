@@ -161,7 +161,8 @@ func draftVisualPlan[T any](ctx context.Context, chat rashSession, modelName, ki
 	fmt.Fprintf(chat.out, "Composing %s with %s…\n", kind, safeRashText(modelName, false))
 	attempts := chat.attemptLimit(request{words: brief})
 	prompt := brief
-	for attempt := 1; attempt <= attempts; attempt++ {
+	// attemptLimit is at least one, so the last attempt always returns.
+	for attempt := 1; ; attempt++ {
 		reply, err := chat.authorCompletion(ctx, chat.model, instruction, prompt)
 		if err != nil {
 			return empty, err
@@ -176,7 +177,6 @@ func draftVisualPlan[T any](ctx context.Context, chat rashSession, modelName, ki
 		}
 		prompt = brief + "\nYour previous plan:\n" + reply + "\nSlayer's check: " + err.Error() + "\nCorrect the plan, preserving the artist's requested subjects."
 	}
-	return empty, fmt.Errorf("no %s draft was generated", kind)
 }
 
 // saveSceneryDraft writes the checked scenery draft and its recorded inputs.

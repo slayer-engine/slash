@@ -19,7 +19,7 @@ func buildWorkshopStudy(plan workshopPlan) (mechanism, scene []byte, err error) 
 		return nil, nil, err
 	}
 	title := strings.TrimSpace(plan.Title)
-	mechanism, bounds, err := manufacture.WorkshopStudy(title, placed)
+	mechanism, bounds, err := gadgets.WorkshopStudy(title, placed)
 	if err != nil {
 		return nil, nil, err
 	}

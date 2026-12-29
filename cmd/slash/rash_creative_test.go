@@ -39,6 +39,11 @@ func creativeFixture(t *testing.T) (*loopRig, func(string)) {
 	return rig, respond
 }
 
+// TestOrdinaryVisualRequestWaitsForAcceptAndCanBeUndone
+//
+//	tests: rashLoop.proposeCreative, rashLoop.acceptCreative
+//	behaviour: a visual request is only a proposal until accept, then one turn that undo and redo move
+//	added: 2026-12-09
 func TestOrdinaryVisualRequestWaitsForAcceptAndCanBeUndone(t *testing.T) {
 	rig, respond := creativeFixture(t)
 	const words = "Can you make the light warmer?"
@@ -63,6 +68,12 @@ func TestOrdinaryVisualRequestWaitsForAcceptAndCanBeUndone(t *testing.T) {
 	}
 }
 
+// TestCreativeProposalRejectsChangedWorkingSource
+//
+//	tests: rashLoop.acceptCreative
+//	behaviour: a proposal made before a hand edit is refused at accept and the hand edit stays
+//	added: 2026-12-09
+//	anti-test of: TestOrdinaryVisualRequestWaitsForAcceptAndCanBeUndone
 func TestCreativeProposalRejectsChangedWorkingSource(t *testing.T) {
 	rig, respond := creativeFixture(t)
 	const words = "Make the lighting feel like dusk"
@@ -82,6 +93,11 @@ func TestCreativeProposalRejectsChangedWorkingSource(t *testing.T) {
 	}
 }
 
+// TestCreativeProposalCanBeDiscarded
+//
+//	tests: rashLoop.discardCreative, rashLoop.acceptCreative
+//	behaviour: a discarded proposal is gone, and accepting afterwards says there is none
+//	added: 2026-12-09
 func TestCreativeProposalCanBeDiscarded(t *testing.T) {
 	rig, respond := creativeFixture(t)
 	const words = "Put a building on the beach"
@@ -95,6 +111,11 @@ func TestCreativeProposalCanBeDiscarded(t *testing.T) {
 	}
 }
 
+// TestCreativeOffersExamplesAndPreservesExplicitFailures
+//
+//	tests: vagueVisualRequest, rashLoop.proposeCreative
+//	behaviour: vague words get examples and explicit checked requests keep their own refusals
+//	added: 2026-12-09
 func TestCreativeOffersExamplesAndPreservesExplicitFailures(t *testing.T) {
 	rig, _ := creativeFixture(t)
 	for _, words := range []string{"help me", "halve the exposure if it is too bright", "Set the film width to 320", "What is the renderer?"} {
@@ -106,6 +127,12 @@ func TestCreativeOffersExamplesAndPreservesExplicitFailures(t *testing.T) {
 	}
 }
 
+// TestCreativeSecondRequestCannotAcceptAnEarlierProposalOnFailure
+//
+//	tests: rashLoop.proposeCreative, rashLoop.acceptCreative
+//	behaviour: a failed second request drops the first proposal so accept applies nothing
+//	added: 2026-12-09
+//	anti-test of: TestCreativeOffersExamplesAndPreservesExplicitFailures
 func TestCreativeSecondRequestCannotAcceptAnEarlierProposalOnFailure(t *testing.T) {
 	rig, respond := creativeFixture(t)
 	const first = "Make the key light warmer"

@@ -93,10 +93,9 @@ var ratios = []ratio{
 // recipesKeys lead to the mapping of recipes in a set file.
 var recipesKeys = []string{"scene", "recipes"}
 
-// recipesPath is the path of the recipes, or the refusal of setdoc.
-func recipesPath() (*setdoc.Path, error) {
-	return setdoc.NewPath(recipesKeys...)
-}
+// recipesPath is the path of the recipes. Its keys are two fixed words,
+// so setdoc cannot refuse them and the refusal is not kept.
+var recipesPath, _ = setdoc.NewPath(recipesKeys...)
 
 // Editor is the body-ratio contract. It edits the proportions of the one
 // recipe in a scene that makes a human
@@ -284,12 +283,7 @@ func recipePaths(name string) ([]*setdoc.Path, error) {
 // recipe of document that makes a human. It refuses a scene with no
 // recipes, and one with no human or more than one.
 func locate(document *setdoc.Document) ([]*setdoc.Path, error) {
-	recipes, err := recipesPath()
-	if err != nil {
-		return nil, fmt.Errorf("rash/contract/bodyratio: the recipes "+
-			"cannot be addressed: %w", err)
-	}
-	names, err := document.Keys(recipes)
+	names, err := document.Keys(recipesPath)
 	if err != nil {
 		return nil, fmt.Errorf("rash/contract/bodyratio: the scene has "+
 			"no recipes to read: %w", err)

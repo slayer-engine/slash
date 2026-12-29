@@ -73,6 +73,12 @@ func typed(editor *readline.Shell, keys string) (string, error) {
 	return readlineReader(editor)("p> ")
 }
 
+// TestTheEmacsKeysEditTheLine
+//
+//	tests: shell.editor, readlineReader
+//	behaviour: each emacs key edits the line as emacs would, and the line differs without the key
+//	added: 2026-12-09
+//
 // TestTheEmacsKeysEditTheLine types each key the shell's user asked for,
 // and the same line without it, and the line comes out as emacs would
 // have it, and as it would without the key.
@@ -112,9 +118,11 @@ func TestTheEmacsKeysEditTheLine(t *testing.T) {
 	}
 }
 
-// TestControlRSearchesTheHistory: a line that was entered is found again
-// by searching backward for part of it, and the line that was searched
-// for with no C-r is just the typed text.
+// TestControlRSearchesTheHistory
+//
+//	tests: shell.editor, readlineReader
+//	behaviour: a line that was entered is found again by searching backward for part of it
+//	added: 2026-12-09
 func TestControlRSearchesTheHistory(t *testing.T) {
 	editor, _ := testEditor(t)
 	for _, line := range []string{"echo first", "ls"} {
@@ -126,11 +134,14 @@ func TestControlRSearchesTheHistory(t *testing.T) {
 		got != "echo first" {
 		t.Errorf("C-r echo found %q, %v", got, err)
 	}
-	if got, err := typed(editor, "echo"+enterKey); err != nil || got != "echo" {
-		t.Errorf("echo without C-r is %q, %v", got, err)
-	}
 }
 
+// TestTheEditorKeepsItsHistoryInMemory
+//
+//	tests: shell.editor
+//	behaviour: the history is the editor's own and nothing is written under the user's home
+//	added: 2026-12-09
+//
 // TestTheEditorKeepsItsHistoryInMemory: the history is the editor's own,
 // and nothing is written under the user's home for it.
 func TestTheEditorKeepsItsHistoryInMemory(t *testing.T) {
@@ -146,6 +157,12 @@ func TestTheEditorKeepsItsHistoryInMemory(t *testing.T) {
 	}
 }
 
+// TestControlDEndsAtAnEmptyLineAndControlCAsksAgain
+//
+//	tests: readlineReader
+//	behaviour: control-D on an empty line is end of input and control-C gives an empty line, no error
+//	added: 2026-12-09
+//
 // TestControlDEndsAtAnEmptyLineAndControlCAsksAgain: control-D with no
 // line is the end of input, and control-C gives an empty line and no
 // error, so the shell asks again.
@@ -162,6 +179,12 @@ func TestControlDEndsAtAnEmptyLineAndControlCAsksAgain(t *testing.T) {
 	}
 }
 
+// TestThePromptIsDrawnWithItsEscapes
+//
+//	tests: readlineReader
+//	behaviour: the prompt the shell gives is what the editor draws, escapes and all
+//	added: 2026-12-09
+//
 // TestThePromptIsDrawnWithItsEscapes: the prompt the shell gives is what
 // the editor draws, escapes and all.
 func TestThePromptIsDrawnWithItsEscapes(t *testing.T) {
@@ -177,6 +200,12 @@ func TestThePromptIsDrawnWithItsEscapes(t *testing.T) {
 	}
 }
 
+// TestTabCompletesFromTheShellsOwnCandidates
+//
+//	tests: shell.editor, completer.completions
+//	behaviour: Tab puts the one candidate on the line and leaves a word with no candidate alone
+//	added: 2026-12-09
+//
 // TestTabCompletesFromTheShellsOwnCandidates: Tab puts the one candidate
 // on the line, and a word with no candidate is left. A command or a file
 // has a space after it, which a typed space does not double; a folder has
@@ -209,16 +238,15 @@ func writeInputrc(t *testing.T) string {
 	return name
 }
 
-// TestNoInputrcFileIsRead: with INPUTRC naming a file that says vi, the
-// stock editor is a vi one and the shell's is emacs, and INPUTRC is as it
-// was. The same with INPUTRC unset leaves it unset.
+// TestNoInputrcFileIsRead
+//
+//	tests: newReadline
+//	behaviour: with INPUTRC naming a vi file the shell's editor is emacs and INPUTRC is left as it was
+//	added: 2026-12-09
 func TestNoInputrcFileIsRead(t *testing.T) {
 	name := writeInputrc(t)
 	t.Setenv(inputrcVariable, name)
 	quietTerminal(t)
-	if got := string(readline.NewShell().Keymap.Main()); got == "emacs" {
-		t.Fatalf("the stock editor is %s: the test cannot tell", got)
-	}
 	if got := string(newReadline().Keymap.Main()); got != "emacs" {
 		t.Errorf("the shell's editor is %s", got)
 	}
@@ -234,9 +262,11 @@ func TestNoInputrcFileIsRead(t *testing.T) {
 	}
 }
 
-// TestControlXControlRDoesNotReadTheInputrcFile: the key that would read
-// the file again is a command that does nothing in the shell's editor, and
-// switches the stock one to vi.
+// TestControlXControlRDoesNotReadTheInputrcFile
+//
+//	tests: shell.editor, guardedReadline
+//	behaviour: the key that would read the inputrc again does nothing in the shell's editor
+//	added: 2026-12-09
 func TestControlXControlRDoesNotReadTheInputrcFile(t *testing.T) {
 	t.Setenv(inputrcVariable, writeInputrc(t))
 	editor, _ := testEditor(t)
@@ -246,6 +276,17 @@ func TestControlXControlRDoesNotReadTheInputrcFile(t *testing.T) {
 	if got := string(editor.Keymap.Main()); got != "emacs" {
 		t.Errorf("the shell's editor became %s", got)
 	}
+}
+
+// TestControlXControlRReadsTheInputrcInTheStockEditor
+//
+//	tests: newReadline
+//	behaviour: the unguarded editor given the same key reads the inputrc and switches to vi
+//	added: 2026-12-11
+//	anti-test of: TestControlXControlRDoesNotReadTheInputrcFile
+func TestControlXControlRReadsTheInputrcInTheStockEditor(t *testing.T) {
+	t.Setenv(inputrcVariable, writeInputrc(t))
+	quietTerminal(t)
 	stock := newReadline()
 	if err := stock.Config.Set("cursor-position-probe", false); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,11 @@ import (
 	"mvdan.cc/sh/v3/interp"
 )
 
+// TestSketchProviderSelectsTheHostedModelInBothEntryPoints
+//
+//	tests: workflow.sketch, readAuthorProvider
+//	behaviour: a hosted provider named on the line is chosen by both the direct and shell entries
+//	added: 2026-12-09
 func TestSketchProviderSelectsTheHostedModelInBothEntryPoints(t *testing.T) {
 	root := smallCheckout(t)
 	put(t, root, "slayer.config", "rash-openai-model fixture-openai\n"+
@@ -37,6 +42,12 @@ func TestSketchProviderSelectsTheHostedModelInBothEntryPoints(t *testing.T) {
 	}
 }
 
+// TestSketchProviderDefaultsToLocalAndPrintsOnlyTheSetPath
+//
+//	tests: workflow.sketch, readAuthorProvider
+//	behaviour: with no provider the local model is used and only the saved set's path is printed
+//	added: 2026-12-09
+//	anti-test of: TestSketchProviderSelectsTheHostedModelInBothEntryPoints
 func TestSketchProviderDefaultsToLocalAndPrintsOnlyTheSetPath(t *testing.T) {
 	root := smallCheckout(t)
 	configureSketchFixture(t, root, goodAnswer(t, []string{}))
@@ -63,6 +74,11 @@ func TestSketchProviderDefaultsToLocalAndPrintsOnlyTheSetPath(t *testing.T) {
 	}
 }
 
+// TestSketchProviderDryRunNamesPaidDestination
+//
+//	tests: previewSketchRequest
+//	behaviour: a hosted dry run names the paid destination, and a bad provider is refused
+//	added: 2026-12-09
 func TestSketchProviderDryRunNamesPaidDestination(t *testing.T) {
 	t.Setenv(openAIKey, "")
 	t.Setenv(anthropicKey, "")
@@ -83,6 +99,11 @@ func TestSketchProviderDryRunNamesPaidDestination(t *testing.T) {
 	}
 }
 
+// TestSketchProviderAdvertisesExternalReach
+//
+//	tests: toolFor
+//	behaviour: the sketch verb's facts say it reaches outside this machine
+//	added: 2026-12-09
 func TestSketchProviderAdvertisesExternalReach(t *testing.T) {
 	out, errs, failed := runSketchProvider(t, "", false, []string{"--agent-help"})
 	if failed || errs != "" || !strings.Contains(out, "flag sketch --provider") {

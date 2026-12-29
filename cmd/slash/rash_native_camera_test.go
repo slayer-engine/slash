@@ -13,6 +13,11 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestAuthoredCameraListsCompletesAndAcceptsOnlyTheOrder
+//
+//	tests: rashLoop.authoredCameraCommand, rashLoop.handleAuthoredCamera, preferAuthoredCamera
+//	behaviour: cameras are listed and completed, and an accepted selection changes only their order
+//	added: 2026-12-09
 func TestAuthoredCameraListsCompletesAndAcceptsOnlyTheOrder(t *testing.T) {
 	rig := authoredCameraRig(t)
 	original := rig.loop.session.Document()
@@ -48,6 +53,11 @@ func TestAuthoredCameraListsCompletesAndAcceptsOnlyTheOrder(t *testing.T) {
 	}
 }
 
+// TestAuthoredCameraUsesOnlyNativeCoordinatesAndCanDecline
+//
+//	tests: rashLoop.suggestAuthoredCamera, authoredCameraCatalog, readAuthoredCameraChoice
+//	behaviour: a framing request sends the model only native camera coordinates and may be declined
+//	added: 2026-12-09
 func TestAuthoredCameraUsesOnlyNativeCoordinatesAndCanDecline(t *testing.T) {
 	rig := authoredCameraRig(t)
 	chat, model, _, _ := opened(t)
@@ -89,7 +99,15 @@ func TestAuthoredCameraUsesOnlyNativeCoordinatesAndCanDecline(t *testing.T) {
 	}
 }
 
+// TestAuthoredFramingLeavesFilmAndShapeRequestsToTheirContracts
+//
+//	tests: wantsAuthoredFraming, mentionsFilmControl, readAuthoredCameraChoice
+//	behaviour: film, lens and shape requests are not taken as camera framing and bad replies are refused
+//	added: 2026-12-09
+//	anti-test of: TestAuthoredCameraUsesOnlyNativeCoordinatesAndCanDecline
 func TestAuthoredFramingLeavesFilmAndShapeRequestsToTheirContracts(t *testing.T) {
+	// A broken implementation that sends every request mentioning a
+	// camera to the model passes the framing test and fails here.
 	for _, line := range []string{
 		"Bring the camera down to dock height and keep the reflection.",
 		"Get a lower angle on the airplane",
@@ -119,7 +137,15 @@ func TestAuthoredFramingLeavesFilmAndShapeRequestsToTheirContracts(t *testing.T)
 	}
 }
 
+// authoredCameraRig is a loop over a scene with two authored cameras.
 func authoredCameraRig(t *testing.T) *loopRig {
+	t.Helper()
+	return authoredCameraRigEdited(t, func(source string) string { return source })
+}
+
+// authoredCameraRigEdited is authoredCameraRig over a scene text that
+// the edit has changed before the loop reads it.
+func authoredCameraRigEdited(t *testing.T, edit func(string) string) *loopRig {
 	t.Helper()
 	noSettings(t)
 	dir := t.TempDir()
@@ -135,7 +161,7 @@ func authoredCameraRig(t *testing.T) *loopRig {
       orientation: {look_at: [0, 0, 0]}
   world:
 `, 1)
-	put(t, dir, "working.yaml", source)
+	put(t, dir, "working.yaml", edit(source))
 	put(t, dir, "private-sidecar.vehicle.yaml", `version: 1
 name: private-sidecar
 paint: [0.4, 0.4, 0.4]

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/slayer-engine/slash/rash/edits"
 	"github.com/slayer-engine/slash/rash/setdoc"
 	"github.com/slayer-engine/slayer/vaults/authoring"
+	yaml "gopkg.in/yaml.v3"
 	"mvdan.cc/sh/v3/interp"
 )
 
@@ -48,6 +50,25 @@ parts:
   - {id: plinth, solid: {kind: box, finish: concrete, size: [2, 2, 2]}}
 `
 
+// TestARemoteProviderIsRefusedTheAuthoredPowerExhibit
+//
+//	tests: shell.sketchAuthoredPowerExhibit
+//	behaviour: a remote provider asking for the steam turbine is told the exhibit opens with the local provider
+//	added: 2026-12-11
+//	anti-test of: TestAuthoredPowerRoutesOnlyKnownExhibits
+func TestARemoteProviderIsRefusedTheAuthoredPowerExhibit(t *testing.T) {
+	// A route that read only the words passes the routing test and fails here.
+	found, err := (&shell{}).sketchAuthoredPowerExhibit(t.Context(), interp.HandlerContext{}, rashAnthropic, request{words: steamArtistWords})
+	if !found || err == nil || !strings.Contains(err.Error(), "--provider local") {
+		t.Fatalf("got %v, %v", found, err)
+	}
+}
+
+// TestAuthoredPowerRoutesOnlyKnownExhibits
+//
+//	tests: authoredPowerSubject
+//	behaviour: station and turbine exhibits route to their views, and reactors, wind and design asks do not
+//	added: 2026-12-11
 func TestAuthoredPowerRoutesOnlyKnownExhibits(t *testing.T) {
 	for _, each := range []struct{ words, view string }{
 		{"Show me a nuclear power station", "site"},
@@ -72,6 +93,12 @@ func TestAuthoredPowerRoutesOnlyKnownExhibits(t *testing.T) {
 
 func fixturePowerBundle(t *testing.T, assets string) []byte {
 	t.Helper()
+	return fixturePowerBundleOf(t, assets, "san-onofre")
+}
+
+// fixturePowerBundleOf writes the fixture bundle for the named world.
+func fixturePowerBundleOf(t *testing.T, assets, world string) []byte {
+	t.Helper()
 	// a .yaz is a zip of yaz.yaml and the files it lists by SHA-256
 	source := fstest.MapFS{
 		"scenes/site.yaml":             {Data: []byte(testPowerScene)},
@@ -84,7 +111,7 @@ func fixturePowerBundle(t *testing.T, assets string) []byte {
 		sum := sha256.Sum256(file.Data)
 		files[authoring.AssetPath(name)] = authoring.BundledFile{SHA256: hex.EncodeToString(sum[:])}
 	}
-	bundle := authoring.Document{Version: authoring.Version, World: "san-onofre", Scene: "scenes/site.yaml",
+	bundle := authoring.Document{Version: authoring.Version, World: world, Scene: "scenes/site.yaml",
 		Cameras: map[string]authoring.Camera{
 			"site": {Name: "site"}, "turbine": {Name: "turbine", Scene: "scenes/cutaway.yaml"},
 		}, Files: files}
@@ -96,6 +123,108 @@ func fixturePowerBundle(t *testing.T, assets string) []byte {
 	return raw.Bytes()
 }
 
+// TestAnExhibitSnapshotThatCannotBeWrittenIsGivenBackAndNothingIsLeft
+//
+//	tests: savePowerExhibit, powerExhibitOrigin.write, preferPowerCamera
+//	behaviour: a relative renders path, a folder under a file and each disk refusal stop the snapshot
+//	added: 2026-12-11
+//	anti-test of: TestAuthoredPowerExhibitSnapshotPreservesViewsAndRelativeBytes
+func TestAnExhibitSnapshotThatCannotBeWrittenIsGivenBackAndNothingIsLeft(t *testing.T) {
+	// A snapshot that ignored a refusal passes the preserving test and fails here.
+	assets := t.TempDir()
+	fixturePowerBundle(t, assets)
+	view := powerExhibit{"turbine", "turbine"}
+	if _, err := savePowerExhibit(assets, "relative/renders", view); err == nil || !strings.Contains(err.Error(), "absolute renders path") {
+		t.Errorf("a relative renders path gave %v", err)
+	}
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := savePowerExhibit(assets, file, view); err == nil {
+		t.Error("a renders folder under a file was accepted")
+	}
+	for _, refusal := range []struct {
+		method string
+		nth    int
+	}{{"MkdirAll", 1}, {"WriteFile", 1}, {"WriteFile", 2}, {"MarshalIndent", 1}, {"WriteFile", 3}} {
+		t.Run(fmt.Sprintf("%s %d", refusal.method, refusal.nth), func(t *testing.T) {
+			refusingDisk(t, refusal.method, refusal.nth)
+			renders := t.TempDir()
+			if _, err := savePowerExhibit(assets, renders, view); !errors.Is(err, errReceiptDiskRefused) {
+				t.Fatalf("got %v", err)
+			}
+			left, err := filepath.Glob(filepath.Join(renders, "*", "*"))
+			if err != nil || len(left) != 0 {
+				t.Fatalf("a refused snapshot left %v: %v", left, err)
+			}
+		})
+	}
+}
+
+// TestAnAuthoredCameraIsMovedFirstOnlyInASceneWithThatCamera
+//
+//	tests: preferPowerCamera, checkedPowerCameraOrder
+//	behaviour: bad text, no cameras, an unknown camera and a tree that fails its check are each refused
+//	added: 2026-12-11
+//	anti-test of: TestAnExhibitCameraMovedFirstKeepsEveryOtherValue
+func TestAnAuthoredCameraIsMovedFirstOnlyInASceneWithThatCamera(t *testing.T) {
+	// A mover that returned the text unchanged passes the moving test and
+	// fails here.
+	for _, trial := range []struct{ text, camera, message string }{
+		{"a: [", "turbine", ""},
+		{"", "turbine", "one scene document"},
+		{"scene: {name: x}\n", "turbine", "authored cameras mapping"},
+		{testPowerScene, "absent", "no authored camera"},
+	} {
+		if _, err := preferPowerCamera([]byte(trial.text), trial.camera); err == nil || !strings.Contains(err.Error(), trial.message) {
+			t.Errorf("%q gave %v, want %q", trial.text, err, trial.message)
+		}
+	}
+	// The check against the original refuses an original that is not a set
+	// document, a tree that cannot be written, one whose text will not read
+	// back and one that differs from the original by more than order.
+	var plain yaml.Node
+	if err := yaml.Unmarshal([]byte("scene: {name: b}\n"), &plain); err != nil {
+		t.Fatal(err)
+	}
+	unnamed := &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.AliasNode, Value: "gone",
+		Alias: &yaml.Node{Kind: yaml.ScalarNode, Value: "x"}}}}
+	for name, trial := range map[string]struct {
+		original string
+		tree     *yaml.Node
+	}{
+		"unwritable tree": {"scene: {name: a}\n", &yaml.Node{Kind: 99}},
+		"bad original":    {"a: [", &plain},
+		"unreadable tree": {"scene: {name: a}\n", unnamed},
+		"changed value":   {"scene: {name: a}\n", &plain},
+	} {
+		if _, err := checkedPowerCameraOrder([]byte(trial.original), trial.tree); err == nil {
+			t.Errorf("%s: a check passed", name)
+		}
+	}
+}
+
+// TestAnExhibitCameraMovedFirstKeepsEveryOtherValue
+//
+//	tests: preferPowerCamera, checkedPowerCameraOrder
+//	behaviour: the turbine camera moves first and the document changes by nothing but its order
+//	added: 2026-12-11
+func TestAnExhibitCameraMovedFirstKeepsEveryOtherValue(t *testing.T) {
+	moved, err := preferPowerCamera([]byte(testPowerScene), "turbine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Index(string(moved), "turbine:") > strings.Index(string(moved), "site:") {
+		t.Fatalf("the turbine camera is not first:\n%s", moved)
+	}
+}
+
+// TestAuthoredPowerExhibitSnapshotPreservesViewsAndRelativeBytes
+//
+//	tests: savePowerExhibit, powerExhibitOrigin.write, openPowerExhibit
+//	behaviour: each view is a portable copy with its profile bytes and digests that outlives the archive
+//	added: 2026-12-11
 func TestAuthoredPowerExhibitSnapshotPreservesViewsAndRelativeBytes(t *testing.T) {
 	assets, renders := t.TempDir(), t.TempDir()
 	raw := fixturePowerBundle(t, assets)
@@ -154,6 +283,59 @@ func TestAuthoredPowerExhibitSnapshotPreservesViewsAndRelativeBytes(t *testing.T
 
 const steamArtistWords = "draw a nuclear generated steam turbine"
 
+// TestTheExhibitSketchStopsOnBrokenSettingsAMissingBundleAndAClosedOutput
+//
+//	tests: shell.sketchAuthoredPowerExhibit
+//	behaviour: bad settings, no bundle and a closed output end the sketch, and a lost preview is said
+//	added: 2026-12-11
+//	anti-test of: TestSteamTurbineOpensTheAuthoredCutawayThroughSketch
+func TestTheExhibitSketchStopsOnBrokenSettingsAMissingBundleAndAClosedOutput(t *testing.T) {
+	// A sketch that ignored these failures passes the opening test and fails here.
+	inside := &shell{root: t.TempDir()}
+	var messages bytes.Buffer
+	here := interp.HandlerContext{Stdout: &bytes.Buffer{}, Stderr: &messages}
+	ask := request{words: steamArtistWords}
+	broken := filepath.Join(t.TempDir(), "settings")
+	if err := os.WriteFile(broken, []byte("incoming-days 0\n"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SLAYER_CONFIG", broken)
+	if found, err := inside.sketchAuthoredPowerExhibit(t.Context(), here, rashLocal, ask); !found || err == nil {
+		t.Errorf("broken settings gave %v, %v", found, err)
+	}
+	noSettings(t)
+	t.Setenv("SLAYER_SETS", t.TempDir())
+	t.Setenv(renderHomeVariable, t.TempDir())
+	if found, err := inside.sketchAuthoredPowerExhibit(t.Context(), here, rashLocal, ask); !found || err == nil {
+		t.Errorf("a sets folder with no bundle gave %v, %v", found, err)
+	}
+	assets := t.TempDir()
+	fixturePowerBundle(t, assets)
+	t.Setenv("SLAYER_SETS", assets)
+	// A preview that cannot be asked for is said and does not undo the copy.
+	t.Setenv(queueVariable, filepath.Join(t.TempDir(), "no-queue"))
+	if found, err := inside.sketchAuthoredPowerExhibit(t.Context(), here, rashLocal, ask); !found || err != nil ||
+		!strings.Contains(messages.String(), "preview unavailable") {
+		t.Errorf("an unavailable preview gave %v, %v, %q", found, err, messages.String())
+	}
+	t.Setenv(queueVariable, "")
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.Close()
+	defer writer.Close()
+	here.Stdout = writer
+	if found, err := inside.sketchAuthoredPowerExhibit(t.Context(), here, rashLocal, ask); !found || err == nil {
+		t.Errorf("a closed output gave %v, %v", found, err)
+	}
+}
+
+// TestSteamTurbineOpensTheAuthoredCutawayThroughSketch
+//
+//	tests: shell.sketchAuthoredPowerExhibit, savePowerExhibit
+//	behaviour: sketching the steam turbine opens the authored cutaway first and names the bundle
+//	added: 2026-12-11
 func TestSteamTurbineOpensTheAuthoredCutawayThroughSketch(t *testing.T) {
 	t.Setenv(checkoutEnvironment, realRoot(t))
 	settings := filepath.Join(t.TempDir(), "config")
@@ -182,6 +364,11 @@ func TestSteamTurbineOpensTheAuthoredCutawayThroughSketch(t *testing.T) {
 	}
 }
 
+// TestSteamTurbineAtRefineStartsASeparateWorkingSet
+//
+//	tests: rashLoop.command
+//	behaviour: asking for the steam turbine at refine opens an independent set and leaves the old one
+//	added: 2026-12-11
 func TestSteamTurbineAtRefineStartsASeparateWorkingSet(t *testing.T) {
 	for _, words := range []string{steamArtistWords, "can you create a new nuclear turbine"} {
 		t.Run(words, func(t *testing.T) {
@@ -209,7 +396,15 @@ func TestSteamTurbineAtRefineStartsASeparateWorkingSet(t *testing.T) {
 	}
 }
 
+// TestSteamTurbineWithAnExplicitSourceKeepsTheRevisionRoute
+//
+//	tests: shell.sketchMachinery
+//	behaviour: a steam turbine request carrying a source scene is not claimed as a fresh start
+//	added: 2026-12-11
+//	anti-test of: TestSteamTurbineAtRefineStartsASeparateWorkingSet
 func TestSteamTurbineWithAnExplicitSourceKeepsTheRevisionRoute(t *testing.T) {
+	// A route that started a new set whatever the request carried passes the
+	// refine test and fails here.
 	doc, err := setdoc.NewDocument("source.yaml", []byte(testPowerScene))
 	if err != nil {
 		t.Fatal(err)
@@ -221,6 +416,46 @@ func TestSteamTurbineWithAnExplicitSourceKeepsTheRevisionRoute(t *testing.T) {
 	}
 }
 
+// TestABundleThatOpensIsReadWithItsWorldAndAnythingElseIsRefused
+//
+//	tests: openPowerExhibit
+//	behaviour: the san-onofre bundle opens, and a missing, locked, garbled or foreign bundle does not
+//	added: 2026-12-11
+//	anti-test of: TestAuthoredPowerExhibitsReportAnOfflineBundle
+func TestABundleThatOpensIsReadWithItsWorldAndAnythingElseIsRefused(t *testing.T) {
+	// A reader that refused every bundle passes the offline test and fails here.
+	good := t.TempDir()
+	raw := fixturePowerBundle(t, good)
+	opened, doc, err := openPowerExhibit(good)
+	if err != nil || !bytes.Equal(opened, raw) || doc.World != "san-onofre" {
+		t.Fatalf("got %d bytes, world %q: %v", len(opened), doc.World, err)
+	}
+	asFolder := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(asFolder, powerExhibitArchive), folderMode); err != nil {
+		t.Fatal(err)
+	}
+	garbage := t.TempDir()
+	put(t, garbage, powerExhibitArchive, "not a zip")
+	other := t.TempDir()
+	fixturePowerBundleOf(t, other, "elsewhere")
+	locked := t.TempDir()
+	fixturePowerBundle(t, locked)
+	if err := os.Chmod(filepath.Join(locked, powerExhibitArchive), 0); err != nil {
+		t.Fatal(err)
+	}
+	for name, assets := range map[string]string{"missing": filepath.Join(t.TempDir(), "gone"),
+		"folder": asFolder, "garbage": garbage, "other world": other, "unreadable": locked} {
+		if _, _, err := openPowerExhibit(assets); err == nil {
+			t.Errorf("%s was opened", name)
+		}
+	}
+}
+
+// TestAuthoredPowerExhibitsReportAnOfflineBundle
+//
+//	tests: savePowerExhibit, openPowerExhibit
+//	behaviour: no sets folder, a module path and an empty folder each say how to set SLAYER_SETS
+//	added: 2026-12-11
 func TestAuthoredPowerExhibitsReportAnOfflineBundle(t *testing.T) {
 	for _, assets := range []string{"", "github.com/owner/slayer-sets@v1", t.TempDir()} {
 		_, err := savePowerExhibit(assets, t.TempDir(), powerExhibit{"site", "site"})

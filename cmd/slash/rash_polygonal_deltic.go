@@ -17,7 +17,7 @@ func buildDelticStudy(count int) (mechanism, scene []byte, err error) {
 	span := bounds.Max.Sub(bounds.Min)
 	// Pad the front view for a 40-degree horizontal field and 680×480 film.
 	distance := max(2.18*span.X, 2.35*span.Y) + span.Z/2
-	scene, err = generatedEngineScene(
+	scene, err = engineScenes.Scene(
 		fmt.Sprintf("%d-sided opposed-piston concept inspired by the Napier Deltic", count),
 		"polygonal-opposed-piston",
 		[3]float64{center.X + distance*.10, -center.Z - distance, center.Y + distance*.13},

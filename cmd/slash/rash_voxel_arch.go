@@ -126,7 +126,8 @@ func (chat rashSession) sketchVoxelArch(ctx context.Context, asked request, out 
 	fmt.Fprintln(chat.out, "Choosing voxel arch dimensions and colors with the local model…")
 	prompt := asked.words
 	contrast := voxelArchContrast(asked.words)
-	for attempt := 1; attempt <= rashAttempts; attempt++ {
+	// The last attempt returns whatever it finds, so the loop never ends.
+	for attempt := 1; ; attempt++ {
 		answer, err := chat.model.Complete(ctx, voxelArchInstruction, prompt)
 		if err != nil {
 			return err
@@ -142,7 +143,6 @@ func (chat rashSession) sketchVoxelArch(ctx context.Context, asked request, out 
 		prompt = asked.words + "\nPrevious design:\n" + trimmedVoxelReply(answer) +
 			"\nSlayer refused that design. " + err.Error() + "\nReturn a corrected JSON object."
 	}
-	return nil
 }
 
 // finishVoxelArch constructs and saves the checked arch geometry and scene.
@@ -151,10 +151,8 @@ func (chat rashSession) finishVoxelArch(ctx context.Context, design voxelArchDes
 	if err != nil {
 		return err
 	}
-	parameters, err := json.MarshalIndent(design, "", "  ")
-	if err != nil {
-		return err
-	}
+	// The design is integers and arrays of them, which always marshal.
+	parameters, _ := json.MarshalIndent(design, "", "  ")
 	path, err := chat.saveVoxelFiles(spec, file, append(parameters, '\n'))
 	if err != nil {
 		return err

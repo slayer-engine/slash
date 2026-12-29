@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -106,7 +105,7 @@ func (task codeTask) printCoverage(pkg codebase.Package, coverage codebase.Cover
 
 // measure runs tests into a temporary profile and saves it when requested.
 func (task codeTask) measure(pkg codebase.Package, pattern, exact, out string) (codebase.Coverage, error) {
-	directory, err := os.MkdirTemp("", "slash-cover-")
+	directory, err := os.MkdirTemp(task.scratch, "slash-cover-")
 	if err != nil {
 		return codebase.Coverage{}, err
 	}
@@ -134,20 +133,29 @@ func saveCoverage(source, destination string) error {
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(filepath.Dir(destination), ".slash-cover-")
+	staged, err := stageCoverage(raw, filepath.Dir(destination))
+	defer os.Remove(staged)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
-	_, writeErr := file.Write(raw)
-	closeErr := file.Close()
-	if writeErr != nil {
-		return writeErr
+	return os.Link(staged, destination)
+}
+
+// stageCoverage writes raw to a new file in directory and gives its name,
+// which is empty when the file could not be made.
+func stageCoverage(raw []byte, directory string) (string, error) {
+	file, err := files.CreateTemp(directory, ".slash-cover-")
+	if err != nil {
+		return "", err
 	}
-	if closeErr != nil {
-		return closeErr
+	if _, err := file.Write(raw); err != nil {
+		file.Close() //nolint:errcheck // the write failure is the one to say
+		return file.Name(), err
 	}
-	return os.Link(file.Name(), destination)
+	if err := file.Close(); err != nil {
+		return file.Name(), err
+	}
+	return file.Name(), nil
 }
 
 // runGoTest runs Go tests through Game and confirms any exact test ran.
@@ -183,11 +191,10 @@ func (task codeTask) runGoTest(pkg codebase.Package, pattern, exact, profile str
 func (task codeTask) gameWithOutput(out io.Writer, args ...string) error {
 	progress := startCodeProgress(task.call.Out(), "Game "+args[0]+" "+task.pkg)
 	defer progress.close()
-	command := exec.CommandContext(task.ctx, "game", args...)
-	command.Dir, command.Stdin = task.inside.root, task.call.In()
-	command.Stdout, command.Stderr = progress.writer(out), progress.writer(task.stderr)
-	command.Env = append(rashChildEnvironment(), "GOWORK=off")
-	if err := command.Run(); err != nil {
+	environment := append(rashChildEnvironment(), "GOWORK=off")
+	if err := task.starter.Run(task.ctx, task.inside.root, environment, args,
+		task.call.In(), progress.writer(out),
+		progress.writer(task.stderr)); err != nil {
 		return fmt.Errorf("game %s %s: %w", args[0], task.pkg, err)
 	}
 	return nil

@@ -121,8 +121,10 @@ func checked() []string {
 	return []string{Shape, Bounds, Read, Assess, Preserved}
 }
 
-// Report is every verdict on one turn: shape, bounds, read, assess,
-// preserved and meaning, always all six and always in that order.
+// Report is every verdict on one turn, always in this order: shape,
+// bounds, read, assess, preserved and meaning. TargetMismatch adds a
+// requested-target verdict before meaning, and ForWholeSet leaves out a
+// preserved verdict that passed, so a report holds five, six or seven.
 type Report struct {
 	verdicts []Verdict
 }
@@ -162,7 +164,7 @@ func NewDeclined() *Report {
 	return completed(passed(Shape))
 }
 
-// Verdicts is the six verdicts, in order.
+// Verdicts is the report's verdicts, in order.
 func (report *Report) Verdicts() []Verdict {
 	return slices.Clone(report.verdicts)
 }
@@ -222,18 +224,30 @@ type Assessor interface {
 	Assess(document *setdoc.Document) error
 }
 
-// NewSetReader is the Reader that is slayer's own set.Read.
+// NewSetReader is the Reader that is slayer's own set reader.
 func NewSetReader() Reader {
-	return setReader{}
+	return NewSetReaderOver(nil)
+}
+
+// NewSetReaderOver is the Reader that asks reads, slayer's set reader,
+// which is set.DefaultReader() when it is nil. It gives a test a reader
+// that refuses on demand.
+func NewSetReaderOver(reads set.Reader) Reader {
+	if reads == nil {
+		reads = set.DefaultReader()
+	}
+	return setReader{reads: reads}
 }
 
 // setReader is the Reader that asks slayer's own set package.
-type setReader struct{}
+type setReader struct {
+	reads set.Reader
+}
 
 // Read says whether source is a set slayer will read, by reading it as
 // the set file called name and keeping only the refusal, if there is one.
-func (setReader) Read(name string, source []byte) error {
-	_, err := set.Read(name, source)
+func (reader setReader) Read(name string, source []byte) error {
+	_, err := reader.reads.Read(name, source)
 	return err
 }
 

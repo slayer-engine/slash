@@ -31,11 +31,9 @@ const (
 	// scene at all.
 	maxExtra = 3
 
-	// preservedIndex is where preserved stands in a report.
+	// preservedIndex is where preserved stands in a report of a checked
+	// turn.
 	preservedIndex = 4
-
-	// meaningIndex is where meaning stands in a report.
-	meaningIndex = 5
 
 	// floatFormat is the strconv format that never uses an exponent.
 	floatFormat = 'f'
@@ -56,8 +54,18 @@ const (
 	// kindBounds is a report of a bounds refusal.
 	kindBounds = 2
 
-	// kindDeclined is a report of a declined turn, the last kind drawn.
+	// kindDeclined is a report of a declined turn.
 	kindDeclined = 3
+
+	// kindWholeSet is a checked turn's report made for a whole set.
+	kindWholeSet = 4
+
+	// kindMismatch is a checked turn's report with a target mismatch,
+	// the last kind drawn.
+	kindMismatch = 5
+
+	// mismatchName is the name of the verdict a target mismatch adds.
+	mismatchName = "requested target"
 )
 
 // drawnTurn is a drawn scene, the scene after some of its numbers
@@ -140,8 +148,11 @@ func outside(changed, allowed []string) []string {
 	return found
 }
 
-// TestPropertyPreservedIffSubset says preserved passes exactly when
-// every changed path is allowed, and names the others when it fails.
+// TestPropertyPreservedIffSubset
+//
+//	tests: Checker.Check, Verdict.Detail
+//	behaviour: preserved passes exactly when every changed path is allowed
+//	added: 2026-12-09
 func TestPropertyPreservedIffSubset(t *testing.T) {
 	var readResult, assessResult error
 	checker := stubbed(t, &readResult, &assessResult)
@@ -165,61 +176,88 @@ func TestPropertyPreservedIffSubset(t *testing.T) {
 	})
 }
 
-// TestAntiPropertyPreservedIffSubset says that when every key is
-// allowed preserved passes, and withholding one changed key alone makes
-// it fail and name that key.
-func TestAntiPropertyPreservedIffSubset(t *testing.T) {
+// TestPropertyPreservedIsJudgedWhateverReadAndAssessSay
+//
+//	tests: Checker.Check, Verdict.Detail
+//	behaviour: preserved passes exactly when every changed path is allowed, whatever read and assess say
+//	added: 2026-12-11
+//	anti-test of: TestPropertyPreservedIffSubset
+func TestPropertyPreservedIsJudgedWhateverReadAndAssessSay(t *testing.T) {
+	// A Check that leaves preserved not run when read failed passes the
+	// positive, whose reader and assessor always pass, and fails here.
 	var readResult, assessResult error
 	checker := stubbed(t, &readResult, &assessResult)
 	rapid.Check(t, func(t *rapid.T) {
-		drawn := drawTurn(t, 1)
-		whole, err := checker.Check(drawn.before, drawn.after, drawn.keys)
-		if err != nil {
-			t.Fatalf("Check: %v", err)
-		}
-		if whole.Verdicts()[preservedIndex].Standing() != check.Passed {
-			t.Fatalf("every key allowed, preserved did not pass")
-		}
-		withheld := rapid.SampledFrom(drawn.changed).Draw(t, "withheld")
-		rest := slices.DeleteFunc(slices.Clone(drawn.keys),
-			func(key string) bool { return key == withheld })
-		part, err := checker.Check(drawn.before, drawn.after, rest)
-		if err != nil {
-			t.Fatalf("Check: %v", err)
-		}
-		verdict := part.Verdicts()[preservedIndex]
-		if verdict.Standing() != check.Failed || verdict.Detail() != withheld {
-			t.Fatalf("withheld %q: preserved %v %q",
-				withheld, verdict.Standing(), verdict.Detail())
-		}
-	})
-}
-
-// drawReport draws one of the four kinds of report: a checked turn with
-// a drawn read, assess and allowed set, a shape refusal, a bounds
-// refusal or a declined turn.
-func drawReport(
-	t *rapid.T, checker *check.Checker, readResult, assessResult *error,
-) *check.Report {
-	cause := errors.New("a drawn cause")
-	kind := rapid.IntRange(kindChecked, kindDeclined).Draw(t, "kind")
-	switch kind {
-	case kindChecked:
-		*readResult = drawnError(t, "read")
-		*assessResult = drawnError(t, "assess")
+		readResult = drawnError(t, "read")
+		assessResult = drawnError(t, "assess")
 		drawn := drawTurn(t, 0)
 		allowed := drawAllowed(t, drawn.keys)
 		report, err := checker.Check(drawn.before, drawn.after, allowed)
 		if err != nil {
 			t.Fatalf("Check: %v", err)
 		}
-		return report
+		offenders := outside(drawn.changed, allowed)
+		verdict := report.Verdicts()[preservedIndex]
+		if (len(offenders) == 0) != (verdict.Standing() == check.Passed) ||
+			verdict.Detail() != strings.Join(offenders, ", ") {
+			t.Fatalf("read %v, assess %v, changed %v, allowed %v: "+
+				"preserved %v %q", readResult, assessResult, drawn.changed,
+				allowed, verdict.Standing(), verdict.Detail())
+		}
+	})
+}
+
+// drawnReport is a drawn report, and the verdict names its kind says it
+// must hold, in order.
+type drawnReport struct {
+	report *check.Report
+	want   []string
+}
+
+// drawReport draws one of the six kinds of report: a checked turn with
+// a drawn read, assess and allowed set, a shape refusal, a bounds
+// refusal, a declined turn, a checked turn's report for a whole set, or
+// a checked turn's report with a target mismatch.
+func drawReport(
+	t *rapid.T, checker *check.Checker, readResult, assessResult *error,
+) drawnReport {
+	cause := errors.New("a drawn cause")
+	kind := rapid.IntRange(kindChecked, kindMismatch).Draw(t, "kind")
+	switch kind {
 	case kindShape:
-		return mustRefusal(t, check.Shape, cause)
+		return drawnReport{mustRefusal(t, check.Shape, cause), fixedNames()}
 	case kindBounds:
-		return mustRefusal(t, check.Bounds, cause)
+		return drawnReport{mustRefusal(t, check.Bounds, cause), fixedNames()}
+	case kindDeclined:
+		return drawnReport{check.NewDeclined(), fixedNames()}
 	}
-	return check.NewDeclined()
+	*readResult = drawnError(t, "read")
+	*assessResult = drawnError(t, "assess")
+	drawn := drawTurn(t, 0)
+	allowed := drawAllowed(t, drawn.keys)
+	checked, err := checker.Check(drawn.before, drawn.after, allowed)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	return derivedReport(kind, checked)
+}
+
+// derivedReport is the report of kind made from a checked turn's: the
+// turn's own, its whole-set report, which has no preserved verdict that
+// passed, or its report with a target mismatch before meaning.
+func derivedReport(kind int, checked *check.Report) drawnReport {
+	names := fixedNames()
+	switch kind {
+	case kindWholeSet:
+		if checked.Verdicts()[preservedIndex].Standing() == check.Passed {
+			names = slices.Delete(names, preservedIndex, preservedIndex+1)
+		}
+		return drawnReport{checked.ForWholeSet(), names}
+	case kindMismatch:
+		names = slices.Insert(names, len(names)-1, mismatchName)
+		return drawnReport{checked.TargetMismatch("a drawn mismatch"), names}
+	}
+	return drawnReport{checked, names}
 }
 
 // drawnError is nil or an error, as drawn under label.
@@ -230,51 +268,83 @@ func drawnError(t *rapid.T, label string) error {
 	return nil
 }
 
-// TestPropertyReportHasSixInOrder says every kind of report holds the
-// six verdicts in the fixed order, and meaning is not verified.
-func TestPropertyReportHasSixInOrder(t *testing.T) {
+// TestPropertyReportHoldsFiveSixOrSevenVerdictsInOrder
+//
+//	tests: Checker.Check, Report.Verdicts, Report.ForWholeSet, Report.TargetMismatch
+//	behaviour: every kind of report holds the verdicts its kind says, in order, meaning last and unverified
+//	added: 2026-12-11
+func TestPropertyReportHoldsFiveSixOrSevenVerdictsInOrder(t *testing.T) {
 	var readResult, assessResult error
 	checker := stubbed(t, &readResult, &assessResult)
 	rapid.Check(t, func(t *rapid.T) {
-		report := drawReport(t, checker, &readResult, &assessResult)
-		if got := names(report); !slices.Equal(got, fixedNames()) {
-			t.Fatalf("names = %v", got)
+		drawn := drawReport(t, checker, &readResult, &assessResult)
+		if got := names(drawn.report); !slices.Equal(got, drawn.want) {
+			t.Fatalf("names = %v, want %v", got, drawn.want)
 		}
-		meaning := report.Verdicts()[meaningIndex].Standing()
+		verdicts := drawn.report.Verdicts()
+		meaning := verdicts[len(verdicts)-1].Standing()
 		if meaning != check.NotVerified {
 			t.Fatalf("meaning = %v", meaning)
 		}
 	})
 }
 
-// TestAntiPropertyReportHasSixInOrder says a report is not six
-// verdicts in some other order: no kind of report reads the same
-// backwards.
-func TestAntiPropertyReportHasSixInOrder(t *testing.T) {
+// TestPropertyAReportMadeFromAnotherLeavesTheOtherAndKeepsItsVerdicts
+//
+//	tests: Report.ForWholeSet, Report.TargetMismatch, Report.Line
+//	behaviour: a whole-set or mismatch report keeps the other verdicts, and the report it came from is unchanged
+//	added: 2026-12-11
+//	anti-test of: TestPropertyReportHoldsFiveSixOrSevenVerdictsInOrder
+func TestPropertyAReportMadeFromAnotherLeavesTheOtherAndKeepsItsVerdicts(
+	t *testing.T) {
+	// A ForWholeSet or TargetMismatch that changes the report it is
+	// called on, or that rewrites the verdicts it keeps, passes the
+	// positive, which reads names only, and fails here.
 	var readResult, assessResult error
 	checker := stubbed(t, &readResult, &assessResult)
 	rapid.Check(t, func(t *rapid.T) {
-		report := drawReport(t, checker, &readResult, &assessResult)
-		backwards := slices.Clone(names(report))
-		slices.Reverse(backwards)
-		if slices.Equal(names(report), backwards) {
-			t.Fatalf("names read the same backwards: %v", backwards)
+		kind := rapid.IntRange(kindWholeSet, kindMismatch).Draw(t, "kind")
+		readResult = drawnError(t, "read")
+		assessResult = drawnError(t, "assess")
+		drawn := drawTurn(t, 0)
+		checked, err := checker.Check(drawn.before, drawn.after,
+			drawAllowed(t, drawn.keys))
+		if err != nil {
+			t.Fatalf("Check: %v", err)
+		}
+		line, verdicts := checked.Line(), checked.Verdicts()
+		made := derivedReport(kind, checked).report
+		if checked.Line() != line {
+			t.Fatalf("the report changed: %q, was %q", checked.Line(), line)
+		}
+		for _, verdict := range made.Verdicts() {
+			if verdict.Name() == mismatchName {
+				continue
+			}
+			if !slices.Contains(verdicts, verdict) {
+				t.Fatalf("verdict %+v is not one of the report's %v", verdict,
+					verdicts)
+			}
 		}
 	})
 }
 
-// TestPropertyAppliedNeedsFirstFivePassed says a report is applied
-// exactly when shape, bounds, read, assess and preserved all passed.
-func TestPropertyAppliedNeedsFirstFivePassed(t *testing.T) {
+// TestPropertyAppliedNeedsEveryVerdictBeforeMeaningPassed
+//
+//	tests: Report.Applied, Checker.Check
+//	behaviour: a report is applied exactly when every verdict before meaning passed
+//	added: 2026-12-09
+func TestPropertyAppliedNeedsEveryVerdictBeforeMeaningPassed(t *testing.T) {
 	var readResult, assessResult error
 	checker := stubbed(t, &readResult, &assessResult)
 	rapid.Check(t, func(t *rapid.T) {
-		report := drawReport(t, checker, &readResult, &assessResult)
-		first := standings(report)[:meaningIndex]
-		every := !slices.ContainsFunc(first, notPassed)
-		if report.Applied() != every {
+		drawn := drawReport(t, checker, &readResult, &assessResult)
+		all := standings(drawn.report)
+		before := all[:len(all)-1]
+		every := !slices.ContainsFunc(before, notPassed)
+		if drawn.report.Applied() != every {
 			t.Fatalf("Applied() = %v with standings %v",
-				report.Applied(), first)
+				drawn.report.Applied(), before)
 		}
 	})
 }
@@ -284,10 +354,14 @@ func notPassed(standing check.Standing) bool {
 	return standing != check.Passed
 }
 
-// TestAntiPropertyAppliedNeedsFirstFivePassed says a turn the reader
-// and assessor accept, with every changed path allowed, is applied,
-// and the same turn with the reader refusing is not.
-func TestAntiPropertyAppliedNeedsFirstFivePassed(t *testing.T) {
+// TestAntiPropertyAppliedNeedsEveryVerdictBeforeMeaningPassed
+//
+//	tests: Report.Applied, Checker.Check
+//	behaviour: an accepted turn is applied, the same turn refused by read is not
+//	added: 2026-12-09
+//	anti-test of: TestPropertyAppliedNeedsEveryVerdictBeforeMeaningPassed
+func TestAntiPropertyAppliedNeedsEveryVerdictBeforeMeaningPassed(
+	t *testing.T) {
 	var readResult, assessResult error
 	checker := stubbed(t, &readResult, &assessResult)
 	rapid.Check(t, func(t *rapid.T) {

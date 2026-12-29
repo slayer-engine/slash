@@ -10,6 +10,11 @@ import (
 
 const testSceneryCoast = `{"title":"Harbour courtyard","ground":"water","light":"daylight","elements":[{"name":"islet","kind":"landform","at":[0,0,0],"size":[32,22,1.1],"color":"grass"},{"name":"workshop","kind":"gabled-hall","at":[-2,3,1.1],"size":[11,6,5],"color":"brick","turn":12},{"name":"walk","kind":"arbor","at":[-4,-4,1.1],"size":[6,3,3],"color":"wood"},{"name":"vessel","kind":"tank","at":[7,2,1.1],"size":[3.5,3.5,3.4],"color":"steel"},{"name":"jetty","kind":"pier","at":[0,-12,0],"size":[2.2,9,1.15],"color":"wood"},{"name":"poplar","kind":"tree","at":[1,-4,1.1],"size":[2,2,3.6],"color":"forest","repeat":3,"step":[2.8,0]}]}`
 
+// TestSceneryCompilesNativeCoastAndOpenArbor
+//
+//	tests: readSceneryPlan, buildSceneryStudy, sceneryShape.arbor
+//	behaviour: a coast plan becomes native boxes and spheres with an open arbor and one overview camera
+//	added: 2026-12-09
 func TestSceneryCompilesNativeCoastAndOpenArbor(t *testing.T) {
 	plan, err := readSceneryPlan(testSceneryCoast)
 	if err != nil {
@@ -59,7 +64,15 @@ func TestSceneryCompilesNativeCoastAndOpenArbor(t *testing.T) {
 	}
 }
 
+// TestSceneryRejectsMalformedPlansAndOpaqueOverlap
+//
+//	tests: readSceneryPlan, buildSceneryStudy, sceneryOverlap
+//	behaviour: malformed plans and two buildings that intersect are refused with an overlap reason
+//	added: 2026-12-09
+//	anti-test of: TestSceneryCompilesNativeCoastAndOpenArbor
 func TestSceneryRejectsMalformedPlansAndOpaqueOverlap(t *testing.T) {
+	// A broken implementation that composes whatever it reads passes
+	// the coast test, whose plan is sound, and fails here.
 	for _, bad := range []string{
 		strings.Replace(testSceneryCoast, `"ground":"water"`, `"ground":"water","ground":"snow"`, 1),
 		strings.Replace(testSceneryCoast, `"at":[0,0,0],`, "", 1),
@@ -84,6 +97,11 @@ func TestSceneryRejectsMalformedPlansAndOpaqueOverlap(t *testing.T) {
 	}
 }
 
+// TestSceneryComposesAnUnrelatedSnowyObservatory
+//
+//	tests: readSceneryPlan, buildSceneryStudy, sceneryShape.dome, sceneryShape.silhouette
+//	behaviour: a snowy dome, path, rock and hut compose at every turn of the hut
+//	added: 2026-12-09
 func TestSceneryComposesAnUnrelatedSnowyObservatory(t *testing.T) {
 	plan, err := readSceneryPlan(`{"title":"Snowbound observatory","ground":"snow","light":"dusk","elements":[{"name":"scope","kind":"dome","at":[0,3,0],"size":[8,8,6],"color":"ivory"},{"name":"approach","kind":"path","at":[0,-4,0],"size":[2,6,0.08],"color":"stone"},{"name":"boulder","kind":"rock","at":[-6,-1,0],"size":[3,2,1],"color":"slate"},{"name":"hut","kind":"box","at":[7,0,0],"size":[3,3,2.4],"color":"red"}]}`)
 	if err != nil {

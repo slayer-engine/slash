@@ -51,6 +51,12 @@ func groundHexOf(under ground) string {
 	return darkGroundHex
 }
 
+// TestEveryRoleReadsOnItsGround
+//
+//	tests: rolesOn
+//	behaviour: no role key has less than the measured accent contrast against its ground
+//	added: 2026-12-09
+//
 // TestEveryRoleReadsOnItsGround is the guard: no role has less than 4.5
 // to 1 against the ground it is meant for.
 func TestEveryRoleReadsOnItsGround(t *testing.T) {
@@ -66,6 +72,13 @@ func TestEveryRoleReadsOnItsGround(t *testing.T) {
 	}
 }
 
+// TestTheGuardRefusesAPaleKey
+//
+//	tests: rolesOn
+//	behaviour: keys known to be pale on a ground fall under the floor the guard enforces
+//	added: 2026-12-09
+//	anti-test of: TestEveryRoleReadsOnItsGround
+//
 // TestTheGuardRefusesAPaleKey is the anti-test: one key changed, and the
 // guard says no. Charple, which the first plan gave the marker, is under
 // the line on the dark ground, and so is Malibu on the light one.
@@ -85,6 +98,12 @@ func TestTheGuardRefusesAPaleKey(t *testing.T) {
 	}
 }
 
+// TestTheRolesHaveTheirNamedColours
+//
+//	tests: rolesOn
+//	behaviour: the dark ground's role table holds the keys and weights that were decided
+//	added: 2026-12-09
+//
 // TestTheRolesHaveTheirNamedColours holds the table to what was decided,
 // for the dark ground.
 func TestTheRolesHaveTheirNamedColours(t *testing.T) {
@@ -113,9 +132,17 @@ func TestTheRolesHaveTheirNamedColours(t *testing.T) {
 	}
 }
 
-// TestTheLightRolesAreTheDarkKeys: the light ground has its own keys for
-// the same roles, and a key that is darker where the dark one is pale.
-func TestTheLightRolesAreTheDarkKeys(t *testing.T) {
+// TestTheLightGroundHasItsOwnKeyForEveryRole
+//
+//	tests: rolesOn
+//	behaviour: the light ground has its own key for every role and keeps each role's weight
+//	added: 2026-12-09
+//	anti-test of: TestTheRolesHaveTheirNamedColours
+//
+// TestTheLightGroundHasItsOwnKeyForEveryRole: the light ground has its own
+// keys for the same roles, and a key that is darker where the dark one is
+// pale.
+func TestTheLightGroundHasItsOwnKeyForEveryRole(t *testing.T) {
 	want := map[role]tone.Key{
 		rolePlace: tone.Sapphire, roleBranch: tone.Spinach,
 		roleCounts: tone.Oyster, roleMarker: tone.Grape,
@@ -138,19 +165,33 @@ func TestTheLightRolesAreTheDarkKeys(t *testing.T) {
 	}
 }
 
-// TestRoleNamesAreWords: each role says its name, and a role past the
-// last says so.
+// TestRoleNamesAreWords
+//
+//	tests: role.String
+//	behaviour: each role says its own name and no two roles share one
+//	added: 2026-12-09
 func TestRoleNamesAreWords(t *testing.T) {
 	seen := map[string]bool{}
 	for kind := range roleCount {
 		name := kind.String()
-		if name == "" || seen[name] {
+		if name == "" || name == "role?" || seen[name] {
 			t.Errorf("role %d is called %q", kind, name)
 		}
 		seen[name] = true
 	}
-	if got := roleCount.String(); got != "role?" {
-		t.Errorf("a role past the last is %q", got)
+}
+
+// TestARolePastTheLastSaysSo
+//
+//	tests: role.String
+//	behaviour: a role past the last is named with a question mark and so is a negative one
+//	added: 2026-12-11
+//	anti-test of: TestRoleNamesAreWords
+func TestARolePastTheLastSaysSo(t *testing.T) {
+	for _, kind := range []role{roleCount, roleCount + 5, -1} {
+		if got := kind.String(); got != "role?" {
+			t.Errorf("role %d is %q", kind, got)
+		}
 	}
 }
 
@@ -190,6 +231,12 @@ func rolesPainter(t failer, profile colorprofile.Profile,
 	return theme.painter(profile, under)
 }
 
+// TestEveryRoleHasAStyleAtEveryProfile
+//
+//	tests: shellTheme.painter, painter.paint
+//	behaviour: the roles theme paints each role at each colour profile, foreground only
+//	added: 2026-12-09
+//
 // TestEveryRoleHasAStyleAtEveryProfile is the property that the default
 // theme paints each role, on each ground, at each profile that has
 // colour, with a foreground only, and bold exactly where the table says.
@@ -213,6 +260,13 @@ func TestEveryRoleHasAStyleAtEveryProfile(t *testing.T) {
 	})
 }
 
+// TestPlainGivesNoEscapeBytes
+//
+//	tests: shellTheme.painter, painter.line
+//	behaviour: a theme that paints nothing, or a profile without colour, gives text back unchanged
+//	added: 2026-12-09
+//	anti-test of: TestEveryRoleHasAStyleAtEveryProfile
+//
 // TestPlainGivesNoEscapeBytes is the property that a theme that paints
 // nothing, and a profile that cannot hold colour, give the text back
 // byte for byte.
@@ -236,6 +290,12 @@ func TestPlainGivesNoEscapeBytes(t *testing.T) {
 	})
 }
 
+// TestNoColorGivesNoEscapeBytes
+//
+//	tests: shellTheme.terminalPainter
+//	behaviour: NO_COLOR set to anything gives text unchanged and never asks the terminal its ground
+//	added: 2026-12-09
+//
 // TestNoColorGivesNoEscapeBytes is the same property for NO_COLOR, on a
 // terminal that would otherwise have colour.
 func TestNoColorGivesNoEscapeBytes(t *testing.T) {
@@ -269,6 +329,13 @@ func forceColour(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 }
 
+// TestAnEmptyNoColorKeepsTheHighlight
+//
+//	tests: shellTheme.terminalPainter
+//	behaviour: with NO_COLOR empty the roles are painted for the ground the terminal answers
+//	added: 2026-12-09
+//	anti-test of: TestNoColorGivesNoEscapeBytes
+//
 // TestAnEmptyNoColorKeepsTheHighlight is the anti-test of the one above:
 // the same terminal with NO_COLOR empty is painted, and asked its ground
 // once.
@@ -289,6 +356,13 @@ func TestAnEmptyNoColorKeepsTheHighlight(t *testing.T) {
 	}
 }
 
+// TestADarkGroundPaintsDarkKeys
+//
+//	tests: shellTheme.terminalPainter
+//	behaviour: a terminal that answers dark gets the dark key for the place role
+//	added: 2026-12-09
+//	anti-test of: TestAnEmptyNoColorKeepsTheHighlight
+//
 // TestADarkGroundPaintsDarkKeys is the anti-test of the light one above:
 // only the answer changes, and the place is Malibu.
 func TestADarkGroundPaintsDarkKeys(t *testing.T) {
@@ -303,6 +377,12 @@ func TestADarkGroundPaintsDarkKeys(t *testing.T) {
 	}
 }
 
+// TestPaintLeavesNothingAloneUnstyled
+//
+//	tests: painter.paint, painter.line, painter.active
+//	behaviour: empty text is not wrapped and a ground theme's roles are the text's own style
+//	added: 2026-12-09
+//
 // TestPaintLeavesNothingAloneUnstyled: the empty text is not wrapped in
 // escapes, and a ground theme's roles are the text's own style.
 func TestPaintLeavesNothingAloneUnstyled(t *testing.T) {
@@ -324,6 +404,12 @@ func TestPaintLeavesNothingAloneUnstyled(t *testing.T) {
 	}
 }
 
+// TestVerdictWordsTakeTheirRoles
+//
+//	tests: painter.verdicts
+//	behaviour: each verdict word in a report line takes its role and the other words stay as they were
+//	added: 2026-12-09
+//
 // TestVerdictWordsTakeTheirRoles paints a report's line: each verdict in
 // its role and the rest as it was.
 func TestVerdictWordsTakeTheirRoles(t *testing.T) {
@@ -346,6 +432,13 @@ func TestVerdictWordsTakeTheirRoles(t *testing.T) {
 	}
 }
 
+// TestVerdictWordsAreLeftInAPlainLine
+//
+//	tests: painter.verdicts
+//	behaviour: a plain painter, or a line that is no verdict, comes back unchanged
+//	added: 2026-12-09
+//	anti-test of: TestVerdictWordsTakeTheirRoles
+//
 // TestVerdictWordsAreLeftInAPlainLine is the anti-test: the same line,
 // through a painter that paints nothing, and a line that is no verdict.
 func TestVerdictWordsAreLeftInAPlainLine(t *testing.T) {
@@ -374,12 +467,18 @@ func stripEscapes(text string) string {
 	return plain.String()
 }
 
+// TestListingColoursFoldersAndItems
+//
+//	tests: painter.listing, painter.listed
+//	behaviour: a listing line ending in a slash is a folder, a constructor name an item, others stay
+//	added: 2026-12-09
+//
 // TestListingColoursFoldersAndItems: a line of ls that ends in a slash is
 // a folder, one that names a constructor is an item, and any other line
 // is left alone.
 func TestListingColoursFoldersAndItems(t *testing.T) {
 	look := rolesPainter(t, colorprofile.TrueColor, darkGround)
-	shown := taxaViewOf("", []string{"orca"}, fixtureOwner)
+	shown := taxaViewOf("", []string{"orca"}, fixtureOwner, nil)
 	got := look.listing(shown, "mammals/\norca\nheader:\n\n")
 	want := look.paint(roleFolder, "mammals/") + "\n" +
 		look.paint(roleItem, "orca") + "\nheader:\n\n"
@@ -391,16 +490,29 @@ func TestListingColoursFoldersAndItems(t *testing.T) {
 	}
 }
 
+// TestListingIsLeftAloneWithoutRoles
+//
+//	tests: painter.listing
+//	behaviour: a painter with no roles gives the listing back exactly
+//	added: 2026-12-09
+//	anti-test of: TestListingColoursFoldersAndItems
+//
 // TestListingIsLeftAloneWithoutRoles is the anti-test: a painter with no
 // roles gives the listing back exactly.
 func TestListingIsLeftAloneWithoutRoles(t *testing.T) {
-	shown := taxaViewOf("", []string{"orca"}, fixtureOwner)
+	shown := taxaViewOf("", []string{"orca"}, fixtureOwner, nil)
 	text := "mammals/\norca\n"
 	if got := (painter{}).listing(shown, text); got != text {
 		t.Errorf("listing is %q", got)
 	}
 }
 
+// TestRefusalsAreWrittenInTheErrorRole
+//
+//	tests: refused.Write
+//	behaviour: the wrapper paints a refusal in the error role with the newline outside the colour
+//	added: 2026-12-09
+//
 // TestRefusalsAreWrittenInTheErrorRole: the wrapper keeps the newline
 // outside the colour, and writes what it was given and no more.
 func TestRefusalsAreWrittenInTheErrorRole(t *testing.T) {
@@ -419,6 +531,13 @@ type brokenWriter struct{}
 // Write fails.
 func (brokenWriter) Write([]byte) (int, error) { return 0, os.ErrClosed }
 
+// TestARefusalThatCannotBeWrittenSaysSo
+//
+//	tests: refused.Write
+//	behaviour: when the writer under fails its error is given and nothing counts as written
+//	added: 2026-12-09
+//	anti-test of: TestRefusalsAreWrittenInTheErrorRole
+//
 // TestARefusalThatCannotBeWrittenSaysSo: the error of the writer under is
 // the error given, and nothing is said to have been written.
 func TestARefusalThatCannotBeWrittenSaysSo(t *testing.T) {
@@ -429,9 +548,11 @@ func TestARefusalThatCannotBeWrittenSaysSo(t *testing.T) {
 	}
 }
 
-// TestRefusalsAreOnlyPaintedAtTheTerminal: the shell's own stderr is
-// wrapped when the roles are in force, and any other writer, or a
-// shell that paints nothing, is left as it is.
+// TestRefusalsAreOnlyPaintedAtTheTerminal
+//
+//	tests: shell.refusalsTo
+//	behaviour: a plain shell, a buffer and another file are left unwrapped even with roles in force
+//	added: 2026-12-09
 func TestRefusalsAreOnlyPaintedAtTheTerminal(t *testing.T) {
 	var out bytes.Buffer
 	inside := &shell{out: &out}
@@ -439,9 +560,6 @@ func TestRefusalsAreOnlyPaintedAtTheTerminal(t *testing.T) {
 		t.Errorf("a plain shell wrapped stderr")
 	}
 	inside.paint = rolesPainter(t, colorprofile.TrueColor, darkGround)
-	if _, wrapped := inside.refusalsTo(os.Stderr).(refused); !wrapped {
-		t.Errorf("stderr was not wrapped")
-	}
 	if got := inside.refusalsTo(&out); got != &out {
 		t.Errorf("a buffer was wrapped")
 	}
@@ -457,6 +575,26 @@ func TestRefusalsAreOnlyPaintedAtTheTerminal(t *testing.T) {
 	}
 }
 
+// TestRefusalsToStderrAreWrappedWithRoles
+//
+//	tests: shell.refusalsTo
+//	behaviour: the shell's stderr is wrapped when the roles are in force
+//	added: 2026-12-11
+//	anti-test of: TestRefusalsAreOnlyPaintedAtTheTerminal
+func TestRefusalsToStderrAreWrappedWithRoles(t *testing.T) {
+	inside := &shell{out: &bytes.Buffer{}}
+	inside.paint = rolesPainter(t, colorprofile.TrueColor, darkGround)
+	if _, wrapped := inside.refusalsTo(os.Stderr).(refused); !wrapped {
+		t.Errorf("stderr was not wrapped")
+	}
+}
+
+// TestGroundOfAnUnansweringTerminalIsDark
+//
+//	tests: groundOfTerminal
+//	behaviour: a file that is no terminal, or an output that is no file, is taken as dark
+//	added: 2026-12-09
+//
 // TestGroundOfAnUnansweringTerminalIsDark: a file that is no terminal, an
 // output that is no file, and a terminal that says nothing, are dark.
 func TestGroundOfAnUnansweringTerminalIsDark(t *testing.T) {
@@ -489,6 +627,13 @@ func answeringTerminal(t *testing.T, colour string) *os.File {
 	return slave
 }
 
+// TestGroundOfATerminalIsWhatItAnswers
+//
+//	tests: groundOfTerminal
+//	behaviour: a terminal that answers white is a light ground and one that answers black is dark
+//	added: 2026-12-09
+//	anti-test of: TestGroundOfAnUnansweringTerminalIsDark
+//
 // TestGroundOfATerminalIsWhatItAnswers asks a terminal that answers
 // white, and one that answers black.
 func TestGroundOfATerminalIsWhatItAnswers(t *testing.T) {

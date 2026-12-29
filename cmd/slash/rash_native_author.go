@@ -50,7 +50,7 @@ func (inside *shell) sketchNativeStudy(ctx context.Context, here interp.HandlerC
 	if len(asked.words) > nativeBriefLimit {
 		return true, fmt.Errorf("describe the scene in at most %d bytes for native planning", nativeBriefLimit)
 	}
-	evidence, err := discoverNativeEvidence(ctx, inside.root, setting("SLAYER_SETS", settings.Sets))
+	evidence, err := discoverNativeEvidence(ctx, inside.root, inside.manufactory, setting("SLAYER_SETS", settings.Sets))
 	if err != nil {
 		return true, err
 	}
@@ -498,7 +498,7 @@ func saveNativeSketch(ctx context.Context, draw rashSession, renders string, out
 	accepted := false
 	defer func() {
 		if !accepted {
-			_ = os.RemoveAll(folder)
+			_ = sketchFiles.RemoveAll(folder)
 		}
 	}()
 	scene, err := executeNativePlan(ctx, receipt.Plan, receipt.Evidence, folder)
@@ -515,7 +515,7 @@ func saveNativeSketch(ctx context.Context, draw rashSession, renders string, out
 		}
 	}
 	name := filepath.Join(folder, setFileName)
-	if err := os.WriteFile(name, scene, fileMode); err != nil {
+	if err := sketchFiles.WriteFile(name, scene, fileMode); err != nil {
 		return err
 	}
 	checked, err := readRenderSource(name)
@@ -534,7 +534,7 @@ func saveNativeSketch(ctx context.Context, draw rashSession, renders string, out
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(folder, nativeReceiptFile), append(raw, '\n'), fileMode); err != nil {
+	if err := sketchFiles.WriteFile(filepath.Join(folder, nativeReceiptFile), append(raw, '\n'), fileMode); err != nil {
 		return err
 	}
 	accepted = true

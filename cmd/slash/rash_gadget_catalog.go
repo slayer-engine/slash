@@ -7,9 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"strings"
-	"sync"
 
-	"github.com/slayer-engine/manufactory/manufacture"
 	yaml "gopkg.in/yaml.v3"
 )
 
@@ -26,8 +24,9 @@ type gadgetSelection struct {
 	claimed bool
 }
 
-var gadgetInventory = sync.OnceValues(func() ([]gadgetSpecimen, error) {
-	assets := manufacture.GadgetAssemblyAssets()
+// readGadgetInventory lists the native gadget profiles under propulsion in
+// the assets, each checked against the name of its file.
+func readGadgetInventory(assets fs.FS) ([]gadgetSpecimen, error) {
 	entries, err := fs.ReadDir(assets, "propulsion")
 	if err != nil {
 		return nil, err
@@ -59,7 +58,7 @@ var gadgetInventory = sync.OnceValues(func() ([]gadgetSpecimen, error) {
 		items = append(items, metadata.gadgetSpecimen)
 	}
 	return items, nil
-})
+}
 
 var gadgetFamilyWords = map[string]string{
 	"turbines": "turbine", "gas turbine": "turbine", "gas turbines": "turbine", "turbine engine": "turbine", "marine turbine": "turbine",
@@ -101,7 +100,7 @@ func gadgetCatalogSelection(words string) (gadgetSelection, error) {
 		family = canonical
 	}
 	ids := gadgetFamilies[family]
-	items, err := gadgetInventory()
+	items, err := gadgetInventory.Specimens()
 	if err != nil {
 		return gadgetSelection{}, err
 	}

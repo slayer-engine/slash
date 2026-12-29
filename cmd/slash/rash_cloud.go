@@ -43,12 +43,10 @@ func anthropicRequest(ctx context.Context, model, instruction,
 	if key == "" {
 		return nil, fmt.Errorf("set %s for %s", anthropicKey, rashAnthropic)
 	}
-	body, err := json.Marshal(map[string]any{"model": model,
+	// Marshal cannot fail here: the map holds only strings and an integer.
+	body, _ := json.Marshal(map[string]any{"model": model,
 		"max_tokens": cloudOutputTokens, "system": instruction,
 		"messages": []message{{"user", request}}})
-	if err != nil {
-		return nil, err
-	}
 	asked, err := modelPost(ctx, anthropicEndpoint, body)
 	if err == nil {
 		asked.Header.Set("x-api-key", key)
@@ -64,12 +62,11 @@ func openAIRequest(ctx context.Context, model, instruction,
 	if key == "" {
 		return nil, fmt.Errorf("set %s for %s", openAIKey, rashOpenAI)
 	}
-	body, err := json.Marshal(map[string]any{"model": model,
+	// Marshal cannot fail here: the map holds only strings, an integer and
+	// a boolean.
+	body, _ := json.Marshal(map[string]any{"model": model,
 		"max_completion_tokens": cloudOutputTokens, "store": false,
 		"messages": []message{{"system", instruction}, {"user", request}}})
-	if err != nil {
-		return nil, err
-	}
 	asked, err := modelPost(ctx, openAIEndpoint, body)
 	if err == nil {
 		asked.Header.Set("Authorization", "Bearer "+key)

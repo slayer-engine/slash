@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+// TestArtistPromptFollowsOnlyTheRecordedOriginalScene
+//
+//	tests: nativeArtistPrompt
+//	behaviour: a receipt gives its brief for the scene it hashes and not for a changed neighbour
+//	added: 2026-12-09
 func TestArtistPromptFollowsOnlyTheRecordedOriginalScene(t *testing.T) {
 	root := t.TempDir()
 	const original = "one artist source\n"

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/janearc/puzzlemouth/yamlfile"
 	"github.com/slayer-engine/slash/rash/setdoc"
@@ -52,14 +51,14 @@ func readSketchSource(path string, limit int) (*setdoc.Document, error) {
 
 // readSketchFile reads only a bounded regular file selected with --from.
 func readSketchFile(path string, limit int) ([]byte, error) {
-	info, err := os.Stat(path)
+	info, err := files.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read source set %q: %w", path, err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("source set %q must be a regular file", path)
 	}
-	file, err := os.Open(path)
+	file, err := files.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open source set %q: %w", path, err)
 	}

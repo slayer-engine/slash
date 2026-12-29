@@ -87,7 +87,7 @@ func (loop *rashLoop) describeVoxels(document *setdoc.Document) {
 
 // voxelWorld reads the set world containing the authored voxel objects.
 func voxelWorld(document *setdoc.Document) (set.World, error) {
-	read, err := set.Read(document.Name(), document.Bytes())
+	read, err := setReader.Read(document.Name(), document.Bytes())
 	if err != nil {
 		return set.World{}, err
 	}

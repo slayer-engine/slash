@@ -18,10 +18,8 @@ func rememberSource(folder, original string) error {
 	if !filepath.IsAbs(original) {
 		return fmt.Errorf("rash source path must be absolute")
 	}
-	raw, err := json.Marshal(original)
-	if err != nil {
-		return err
-	}
+	// Marshal cannot fail on a string.
+	raw, _ := json.Marshal(original)
 	return os.WriteFile(filepath.Join(folder, sourceRecord), raw, 0o600)
 }
 
@@ -47,9 +45,29 @@ func workingSource(file string) (string, error) {
 	return original, nil
 }
 
+// sourcePaths makes a path absolute. It is an interface so a test can have
+// the current folder fail, which a real one does only when it is removed
+// from under the process.
+type sourcePaths interface {
+	// Abs is the absolute form of path.
+	Abs(path string) (string, error)
+}
+
+// osSourcePaths makes paths absolute against the process's folder.
+type osSourcePaths struct{}
+
+// Abs is filepath.Abs.
+func (osSourcePaths) Abs(path string) (string, error) {
+	return filepath.Abs(path)
+}
+
+// workingPaths makes the paths of working documents absolute. A test swaps
+// in a generated mock and puts this one back when it ends.
+var workingPaths sourcePaths = osSourcePaths{}
+
 // newWorkingDocument preserves the base of a source across editing copies.
 func newWorkingDocument(file string, raw []byte) (*setdoc.Document, error) {
-	file, err := filepath.Abs(file)
+	file, err := workingPaths.Abs(file)
 	if err != nil {
 		return nil, err
 	}

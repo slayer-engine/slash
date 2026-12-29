@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -16,27 +15,31 @@ import (
 // Keep the prompt responsive if Git or the filesystem is slow.
 func (inside *shell) startup(ctx context.Context) {
 	inside.status("Checkout  " + safeRashText(inside.root, false))
-	for _, line := range startupRemotes(ctx, inside.root) {
+	for _, line := range startupRemotes(ctx, inside.git, inside.startupBudget) {
 		inside.status(line)
 	}
 }
 
-// startupRemotes reports remote destinations and upstream status.
-func startupRemotes(ctx context.Context, root string) []string {
-	const startupBudget = time.Second
-	ctx, stop := context.WithTimeout(ctx, startupBudget)
+// startupBudget is how long startup may spend asking git before it
+// reports what it has. A shell sets its own, so a test gives a short one.
+const startupBudget = time.Second
+
+// startupRemotes reports remote destinations and upstream status, from
+// the answers git gives within budget.
+func startupRemotes(ctx context.Context, git incoming.Git,
+	budget time.Duration) []string {
+	ctx, stop := context.WithTimeout(ctx, budget)
 	defer stop()
 
-	git := exec.CommandContext(ctx, "git", "-C", root, "remote", "-v")
-	raw, err := git.Output()
+	raw, err := git.RemoteList(ctx)
 	if err != nil {
 		return []string{"Git remotes unavailable. Incoming can report why."}
 	}
-	lines := remoteLines(strings.TrimSpace(string(raw)))
+	lines := remoteLines(raw)
 	if len(lines) == 0 {
 		return []string{"Git remotes  none"}
 	}
-	upstream, err := incoming.NewExec(root).Upstream(ctx)
+	upstream, err := git.Upstream(ctx)
 	switch {
 	case ctx.Err() != nil:
 		return append(lines, "Incoming  upstream check timed out")

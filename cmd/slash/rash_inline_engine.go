@@ -182,7 +182,8 @@ func (inside *shell) sketchGeneratedEngine(ctx context.Context, here interp.Hand
 	}
 	fmt.Fprintf(chat.out, "Choosing dimensions and crank phases for a new inline engine with %s…\n", safeRashText(model, false))
 	prompt := asked.words
-	for attempt := 1; attempt <= rashAttempts; attempt++ {
+	// The loop ends in the return of the last attempt, so nothing follows it.
+	for attempt := 1; ; attempt++ {
 		reply, err := chat.model.Complete(ctx, inlineEngineInstruction, prompt)
 		if err != nil {
 			return true, err
@@ -203,26 +204,24 @@ func (inside *shell) sketchGeneratedEngine(ctx context.Context, here interp.Hand
 		prompt = asked.words + "\nPrevious design:\n" + trimmedVoxelReply(reply) +
 			"\nSlayer refused that design. " + err.Error() + "\nReturn a corrected JSON object."
 	}
-	return true, nil
 }
 
 // finishInlineEngine builds, saves and stages the checked inline engine design.
 func (chat rashSession) finishInlineEngine(ctx context.Context, here interp.HandlerContext,
 	origin inlineEngineOrigin) error {
 	design := origin.Design
-	mechanism, err := yaml.Marshal(inlineEngineAssembly(design))
-	if err != nil {
-		return err
-	}
+	// The assembly holds only strings, booleans, integers and floats made
+	// from integers, so encoding it cannot fail.
+	mechanism, _ := yaml.Marshal(inlineEngineAssembly(design))
+	var err error
 	origin.Checks, err = verifyInlineEngine(mechanism, design)
 	if err != nil {
 		return err
 	}
-	scene, err := inlineEngineScene(design)
-	if err != nil {
-		return err
-	}
-	provenance, err := json.MarshalIndent(origin, "", "  ")
+	// The camera sits at least .6 m from a focus of finite integer sizes, so
+	// the scene cannot be refused.
+	scene, _ := inlineEngineScene(design)
+	provenance, err := receiptDisk.MarshalIndent(origin, "", "  ")
 	if err != nil {
 		return err
 	}

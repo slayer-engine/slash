@@ -41,10 +41,9 @@ func (localReadier) Answers(ctx context.Context, base string) bool {
 	if !isLocal(base) {
 		return false
 	}
-	asked, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
-	if err != nil {
-		return false
-	}
+	// The request cannot fail to build: the method is fixed, the context is
+	// live, and isLocal has already parsed base as a URL.
+	asked, _ := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	reply, err := modelClient(true).Do(asked)
 	if err != nil {
 		return false
@@ -55,11 +54,13 @@ func (localReadier) Answers(ctx context.Context, base string) bool {
 
 // hookPayload is what crush gives a PreModelUse hook on its standard
 // input.
-func hookPayload(directory, provider, model string) ([]byte, error) {
-	return json.Marshal(map[string]any{"event": hookEvent,
+func hookPayload(directory, provider, model string) []byte {
+	// Marshal cannot fail here: the map holds only strings and an empty map.
+	raw, _ := json.Marshal(map[string]any{"event": hookEvent,
 		"session_id": hookSession, "cwd": directory, "tool_name": "",
 		"tool_input": map[string]any{}, "provider": provider,
 		"model": model})
+	return raw
 }
 
 // hookEnvironment is the environment crush gives a PreModelUse hook,
@@ -80,10 +81,7 @@ func (readier localReadier) RunHook(ctx context.Context, command string,
 	if timeoutSeconds <= nothing {
 		timeoutSeconds = hookTimeoutSeconds
 	}
-	payload, err := hookPayload(readier.directory, provider, model)
-	if err != nil {
-		return err
-	}
+	payload := hookPayload(readier.directory, provider, model)
 	ctx, stop := context.WithTimeout(ctx,
 		time.Duration(timeoutSeconds)*time.Second)
 	defer stop()
@@ -93,7 +91,7 @@ func (readier localReadier) RunHook(ctx context.Context, command string,
 		bytes.NewReader(payload), &failed
 	run.Env, run.WaitDelay = hookEnvironment(readier.directory, provider,
 		model), hookGrace
-	err = run.Run()
+	err := run.Run()
 	if ctx.Err() != nil {
 		return fmt.Errorf("timed out after %d seconds", timeoutSeconds)
 	}

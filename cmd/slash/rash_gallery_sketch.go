@@ -210,16 +210,14 @@ func saveGallery(assets, renders, words, model, reply string,
 		return "", fmt.Errorf("read the gallery library from the %s key %s: %w",
 			galleryAssetsKey, assets, err)
 	}
-	assembly, err := json.MarshalIndent(map[string]any{
+	// Text, numbers and the checked parts always marshal.
+	assembly, _ := json.MarshalIndent(map[string]any{
 		"version": "gadget-assembly/v1", "name": galleryName, "title": "Gallery display",
 		"sources":        []string{"https://github.com/janearc/slayer"},
 		"geometry-notes": "Two authored gallery templates at validated local model placements.",
 		"drives":         map[string]any{"display-driver": map[string]float64{"hz": 1}},
 		"libraries":      []string{galleryLibraryFile}, "parts": parts,
 	}, "", "  ")
-	if err != nil {
-		return "", err
-	}
 	folder, err := newRenderFolder(renders, true, "gallery")
 	if err != nil {
 		return "", err
@@ -229,12 +227,12 @@ func saveGallery(assets, renders, words, model, reply string,
 			_ = os.RemoveAll(folder)
 		}
 	}()
-	files := map[string][]byte{galleryLibraryFile: library, galleryAssemblyFile: assembly,
+	contents := map[string][]byte{galleryLibraryFile: library, galleryAssemblyFile: assembly,
 		galleryBeforeFile: []byte(galleryScene), gallerySetFile: []byte(galleryScene + galleryPlacement),
 		"model-reply.json": []byte(reply)}
-	digests := make(map[string]string, len(files))
-	for file, raw := range files {
-		if err := os.WriteFile(filepath.Join(folder, file), raw, fileMode); err != nil {
+	digests := make(map[string]string, len(contents))
+	for file, raw := range contents {
+		if err := files.WriteFile(filepath.Join(folder, file), raw, fileMode); err != nil {
 			return "", err
 		}
 		digests[file] = fmt.Sprintf("%x", sha256.Sum256(raw))
@@ -244,12 +242,9 @@ func saveGallery(assets, renders, words, model, reply string,
 			return "", fmt.Errorf("check gallery %s: %w", file, err)
 		}
 	}
-	origin, err := json.MarshalIndent(map[string]any{"request": words, "model": model, "protocol": "two-part-gallery-v1",
+	origin, _ := json.MarshalIndent(map[string]any{"request": words, "model": model, "protocol": "two-part-gallery-v1",
 		"source": galleryLibrarySource, "files_sha256": digests}, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(filepath.Join(folder, gadgetSketchReceipt), origin, fileMode); err != nil {
+	if err := files.WriteFile(filepath.Join(folder, gadgetSketchReceipt), origin, fileMode); err != nil {
 		return "", err
 	}
 	return filepath.Join(folder, gallerySetFile), nil

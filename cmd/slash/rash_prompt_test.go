@@ -5,6 +5,11 @@ import (
 	"testing"
 )
 
+// TestRenderInstructionSeparatesWorldAndManufacturedGeometry
+//
+//	tests: instructionFor
+//	behaviour: the rules name where inline and manufactured geometry go and keep them apart
+//	added: 2026-12-09
 func TestRenderInstructionSeparatesWorldAndManufacturedGeometry(t *testing.T) {
 	instruction := instructionFor([]byte("schema"), []string{"some-kind"}, "golden")
 	for _, phrase := range []string{
@@ -21,6 +26,11 @@ func TestRenderInstructionSeparatesWorldAndManufacturedGeometry(t *testing.T) {
 	}
 }
 
+// TestPlinthExamplePassesTheIsolatedSetReader
+//
+//	tests: rashSession.check
+//	behaviour: the plinth example in the instruction is a reply the reader accepts
+//	added: 2026-12-09
 func TestPlinthExamplePassesTheIsolatedSetReader(t *testing.T) {
 	chat, _, _, _ := opened(t)
 	chat.target.service = rashAnthropic
@@ -29,6 +39,12 @@ func TestPlinthExamplePassesTheIsolatedSetReader(t *testing.T) {
 	}
 }
 
+// TestPlinthExampleRejectsSetOrTerrainNestedInWorld
+//
+//	tests: rashSession.check
+//	behaviour: the example with set or terrain moved into world is refused by name
+//	added: 2026-12-09
+//	anti-test of: TestPlinthExamplePassesTheIsolatedSetReader
 func TestPlinthExampleRejectsSetOrTerrainNestedInWorld(t *testing.T) {
 	chat, _, _, _ := opened(t)
 	for _, field := range []string{"set", "terrain"} {

@@ -1,0 +1,12 @@
+{
+  "providers": {
+    "bonsai": {
+      "type": "openai-compat",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "models": [{ "id": "local-model" }]
+    }
+  },
+  "models": {
+    "large": { "provider": "bonsai", "model": "local-model" }
+  }
+}

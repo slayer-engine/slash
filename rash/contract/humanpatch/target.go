@@ -37,7 +37,7 @@ var literalNames = []struct {
 // CheckTarget independently checks the resulting constructor controls
 // against supported literal requests. Ambiguous wording cannot authorize
 // a changed control, and a request naming one side cannot authorize the other.
-func (Editor) CheckTarget(words string, before, after *setdoc.Document) error {
+func (editor Editor) CheckTarget(words string, before, after *setdoc.Document) error {
 	changed, err := before.Changed(after)
 	if err != nil {
 		return err
@@ -46,7 +46,7 @@ func (Editor) CheckTarget(words string, before, after *setdoc.Document) error {
 	if err != nil || len(changed) == 0 && len(targets) == 0 {
 		return err
 	}
-	slots, err := locate(after)
+	slots, err := locate(after, editor.reader())
 	if err != nil {
 		return err
 	}

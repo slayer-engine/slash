@@ -30,6 +30,11 @@ func staircaseModel(tops []int, width int, alongY bool, base int) vox.Model {
 	return model
 }
 
+// TestVoxelStairsAcceptEitherAxisAndDirection
+//
+//	tests: validateVoxelStairs, voxelStairLevels, stairRun, monotoneVoxelTreads
+//	behaviour: a continuous staircase is accepted whichever axis it climbs and whichever way it faces
+//	added: 2026-12-09
 func TestVoxelStairsAcceptEitherAxisAndDirection(t *testing.T) {
 	for _, trial := range []struct {
 		name   string
@@ -50,7 +55,15 @@ func TestVoxelStairsAcceptEitherAxisAndDirection(t *testing.T) {
 	}
 }
 
+// TestVoxelStairsRefusePaintOnlyAndBrokenRuns
+//
+//	tests: validateVoxelStairs, voxelStairLevels, stairRun
+//	behaviour: paint-only stairs and runs with a gap or a drop are refused
+//	added: 2026-12-09
+//	anti-test of: TestVoxelStairsAcceptEitherAxisAndDirection
 func TestVoxelStairsRefusePaintOnlyAndBrokenRuns(t *testing.T) {
+	// A broken implementation that accepts any grid as stairs passes
+	// the acceptance test, whose grids climb, and fails here.
 	block := staircaseModel([]int{8, 8, 8, 8, 8, 8}, 4, false, 0)
 	for i := range block.Voxels {
 		block.Voxels[i].Paint = 6 // blue solid block
@@ -93,6 +106,11 @@ func TestVoxelStairsRefusePaintOnlyAndBrokenRuns(t *testing.T) {
 	}
 }
 
+// TestVoxelStairsRequestScopeKeepsGeneralSculptures
+//
+//	tests: wantsVoxelStairs, stairColorClause, voxelStairsHint
+//	behaviour: only a staircase request selects the stairs route and a general sculpture does not
+//	added: 2026-12-09
 func TestVoxelStairsRequestScopeKeepsGeneralSculptures(t *testing.T) {
 	for _, words := range []string{
 		stairsRequest,

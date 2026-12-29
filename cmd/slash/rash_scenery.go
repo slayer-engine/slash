@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/slayer-engine/scrith/maths"
-	"github.com/slayer-engine/slayer/set"
 	yaml "gopkg.in/yaml.v3"
 )
 
@@ -52,11 +51,10 @@ func buildSceneryStudy(plan sceneryPlan) ([]byte, error) {
 			"location": map[string]any{"at": sceneryXYZ(camera)}, "orientation": map[string]any{"look_at": sceneryXYZ(center)},
 		}}, "world": world,
 	}
-	raw, err := yaml.Marshal(map[string]any{schemaKey: schemaURL, "scene": scene})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := set.ReadWithProfileAssets(setFileName, raw, denyAuthorAsset); err != nil {
+	// The scene holds strings, finite numbers and maps of them, which
+	// always marshal.
+	raw, _ := yaml.Marshal(map[string]any{schemaKey: schemaURL, "scene": scene})
+	if _, err := sceneryProfiles.ReadWithProfileAssets(setFileName, raw, denyAuthorAsset); err != nil {
 		return nil, fmt.Errorf("check the composed Slayer scene: %w", err)
 	}
 	return raw, nil

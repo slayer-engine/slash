@@ -18,8 +18,8 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	github.com/slayer-engine/manufactory v0.2.0
 	github.com/slayer-engine/scrith v0.2.0
-	github.com/slayer-engine/slayer v0.2.0
-	github.com/slayer-engine/slayer/door v0.2.0
+	github.com/slayer-engine/slayer v0.2.1
+	github.com/slayer-engine/slayer/door v0.2.1-0.20261212041341-a3e77c50ee03
 	github.com/slayer-engine/slayer/sets v0.2.0
 	github.com/slayer-engine/typography v0.2.0
 	go.uber.org/mock v0.6.0
@@ -53,6 +53,7 @@ require (
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/slayer-engine/assets/oakland v0.2.0 // indirect
 	github.com/slayer-engine/ninjafilm v0.2.0 // indirect
+	github.com/slayer-engine/tooling v0.2.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
@@ -69,4 +70,7 @@ require (
 	golang.org/x/time v0.15.0 // indirect
 )
 
-tool go.uber.org/mock/mockgen
+tool (
+	github.com/slayer-engine/tooling/cmd/testaudit
+	go.uber.org/mock/mockgen
+)

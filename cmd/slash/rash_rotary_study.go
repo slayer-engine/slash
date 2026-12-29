@@ -8,9 +8,35 @@ import (
 	"github.com/slayer-engine/scrith/maths"
 )
 
+// rotaryManufacturer builds the native axial assembly and measures it. It
+// is an interface so a test can have manufactory refuse after it built.
+type rotaryManufacturer interface {
+	// Build is the assembly of count rotors.
+	Build(count int) ([]byte, error)
+	// Bounds checks the assembly of count rotors and measures it.
+	Bounds(raw []byte, count int) (maths.Box, error)
+}
+
+// manufactoryRotary is the manufacturer of the real assembly.
+type manufactoryRotary struct{}
+
+// Build is manufactory's rotary study.
+func (manufactoryRotary) Build(count int) ([]byte, error) {
+	return manufacture.BuildRotaryStudy(count)
+}
+
+// Bounds is manufactory's measure of the rotary study.
+func (manufactoryRotary) Bounds(raw []byte, count int) (maths.Box, error) {
+	return manufacture.RotaryStudyBounds(raw, count)
+}
+
+// rotaryManufacture builds every rotary study. A test swaps in a generated
+// mock and puts this one back when it ends.
+var rotaryManufacture rotaryManufacturer = manufactoryRotary{}
+
 // buildRotaryStudy verifies the native axial assembly before framing it.
 func buildRotaryStudy(count int) (mechanism, scene []byte, err error) {
-	mechanism, err = manufacture.BuildRotaryStudy(count)
+	mechanism, err = rotaryManufacture.Build(count)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -19,7 +45,7 @@ func buildRotaryStudy(count int) (mechanism, scene []byte, err error) {
 		return nil, nil, err
 	}
 	camera, target := rotaryStudyCamera(bounds)
-	scene, err = generatedEngineScene(fmt.Sprintf("%d-rotor axial Wankel cutaway concept", count), "rotary-study", camera, target)
+	scene, err = engineScenes.Scene(fmt.Sprintf("%d-rotor axial Wankel cutaway concept", count), "rotary-study", camera, target)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,7 +54,7 @@ func buildRotaryStudy(count int) (mechanism, scene []byte, err error) {
 
 // checkRotaryStudy checks the rotary assembly and measures its full displayed bounds.
 func checkRotaryStudy(raw []byte, count int) (maths.Box, error) {
-	return manufacture.RotaryStudyBounds(raw, count)
+	return rotaryManufacture.Bounds(raw, count)
 }
 
 // rotaryStudyCamera places an inspection camera around the assembled rotary display.

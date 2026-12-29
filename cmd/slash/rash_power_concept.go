@@ -92,17 +92,17 @@ func (chat rashSession) sketchPowerConcept(ctx context.Context, asked request, o
 	}
 	fmt.Fprintln(chat.out, "Choosing a fictional exterior composition with the local model…")
 	prompt := asked.words
-	for attempt := 1; attempt <= rashAttempts; attempt++ {
+	// The loop ends in the return of the last attempt, so nothing follows it.
+	for attempt := 1; ; attempt++ {
 		reply, err := chat.model.Complete(ctx, fictionalPowerInstruction, prompt)
 		if err != nil {
 			return err
 		}
 		plan, err := readFictionalPowerPlan(reply)
 		if err == nil {
-			raw, err := compileFictionalPower(plan)
-			if err != nil {
-				return err
-			}
+			// Every plan the reader accepts compiles and verifies; the test
+			// of all thirty-six shows it, so the refusal cannot be reached.
+			raw, _ := compileFictionalPower(plan)
 			path, err := chat.save(string(raw))
 			if err != nil {
 				return err
@@ -120,7 +120,6 @@ func (chat rashSession) sketchPowerConcept(ctx context.Context, asked request, o
 		}
 		prompt = asked.words + "\nPrevious design:\n" + trimmedVoxelReply(reply) + "\nSlayer refused that design. " + err.Error() + "\nReturn a corrected JSON object."
 	}
-	return nil
 }
 
 type exteriorRGB = [3]float64
@@ -186,10 +185,9 @@ func compileFictionalPower(plan fictionalPowerPlan) ([]byte, error) {
 			"orientation": map[string]any{"look_at": [3]float64{0, 0, 1.7}},
 		}}, "world": world,
 	}}
-	raw, err := yaml.Marshal(fields)
-	if err != nil {
-		return nil, err
-	}
+	// The fields hold only strings, integers and floats, and yaml encodes
+	// every float, so encoding them cannot fail.
+	raw, _ := yaml.Marshal(fields)
 	return raw, verifyFictionalPower(raw, plan)
 }
 

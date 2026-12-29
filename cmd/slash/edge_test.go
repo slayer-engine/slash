@@ -12,6 +12,11 @@ import (
 	"github.com/janearc/puzzlemouth/pzm"
 )
 
+// TestReadFailuresReachTheCaller
+//
+//	tests: hasGoFiles, topComment, models
+//	behaviour: a missing folder, set file or manufactory is a failure the caller sees, not a silent answer
+//	added: 2026-12-09
 func TestReadFailuresReachTheCaller(t *testing.T) {
 	t.Run("package directory", func(t *testing.T) {
 		root := t.TempDir()
@@ -37,6 +42,11 @@ func TestReadFailuresReachTheCaller(t *testing.T) {
 	})
 }
 
+// TestProfileBooksReadKindsAndRejectUnreadablePaths
+//
+//	tests: profileKinds
+//	behaviour: profile books give their kinds, skip an empty kind, and a book that cannot be read fails
+//	added: 2026-12-09
 func TestProfileBooksReadKindsAndRejectUnreadablePaths(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "profiles.yaml", "profiles: [{kind: seal}, {kind: ''}]\n")
@@ -59,9 +69,15 @@ func TestProfileBooksReadKindsAndRejectUnreadablePaths(t *testing.T) {
 	})
 }
 
+// TestShellReportsEachLookupRefusal
+//
+//	tests: shell.what, shell.whichModel, shell.whichSet
+//	behaviour: in a bare checkout each lookup command reports its own refusal and exits one
+//	added: 2026-12-09
 func TestShellReportsEachLookupRefusal(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "go.mod", "module "+moduleName+"\n")
+	withShellTools(t, fixtureTools(t, filepath.Join(root, "manufactory")))
 	out := session(t, root, "what . extra 2>&1\necho what=$?\nwhat missing 2>&1\necho missing=$?\n"+
 		"which-model whale 2>&1\necho model=$?\n"+
 		"which-set 2>&1\necho set=$?\n"+
@@ -70,6 +86,11 @@ func TestShellReportsEachLookupRefusal(t *testing.T) {
 		"usage: which-set TERM", "set=1", "scenes=1", "manufacture:", "sets:", "no PACKAGE.md", "missing=1")
 }
 
+// TestShellEntryAcceptsOnlyAUsableCheckout
+//
+//	tests: walkFrom, keep
+//	behaviour: the shell refuses extra words, a start outside any checkout and a start that is gone
+//	added: 2026-12-09
 func TestShellEntryAcceptsOnlyAUsableCheckout(t *testing.T) {
 	t.Run("inside", func(t *testing.T) {
 		root := smallCheckout(t)
@@ -78,10 +99,12 @@ func TestShellEntryAcceptsOnlyAUsableCheckout(t *testing.T) {
 		}
 	})
 	t.Run("extra argument", func(t *testing.T) {
+		ownSettings(t)
 		t.Chdir(smallCheckout(t))
 		assertShellFailure(t, "takes no arguments", "shell", "extra")
 	})
 	t.Run("other module", func(t *testing.T) {
+		ownSettings(t)
 		t.Chdir(t.TempDir())
 		assertShellFailure(t, "not inside a slayer checkout", "shell")
 	})
@@ -108,6 +131,11 @@ func assertShellFailure(t *testing.T, message string, args ...string) {
 	}
 }
 
+// TestShellRunsCompleteMultilineCommandAndLeavesUnfinishedInputAlone
+//
+//	tests: shell.command
+//	behaviour: a quoted multiline command runs whole and a command left open at the end runs nothing
+//	added: 2026-12-09
 func TestShellRunsCompleteMultilineCommandAndLeavesUnfinishedInputAlone(t *testing.T) {
 	root := smallCheckout(t)
 	out := session(t, root, "echo 'two\nlines'\necho unfinished > never-created && (\n")
@@ -117,6 +145,11 @@ func TestShellRunsCompleteMultilineCommandAndLeavesUnfinishedInputAlone(t *testi
 	}
 }
 
+// TestExecuteRejectsSyntaxAndReportsCancellation
+//
+//	tests: shell.execute
+//	behaviour: execute says a syntax error without running anything and says a cancelled command's reason
+//	added: 2026-12-09
 func TestExecuteRejectsSyntaxAndReportsCancellation(t *testing.T) {
 	var output bytes.Buffer
 	root := t.TempDir()

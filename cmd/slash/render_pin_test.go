@@ -9,6 +9,11 @@ import (
 	"testing"
 )
 
+// TestQueuedRendererPinSurvivesInPlaceRebuildAndReusesSameBytes
+//
+//	tests: pinQueuedRenderer
+//	behaviour: a pinned renderer survives an in-place rebuild, and the same bytes reuse one pin
+//	added: 2026-12-09
 func TestQueuedRendererPinSurvivesInPlaceRebuildAndReusesSameBytes(t *testing.T) {
 	queue := dispatchFixture(t, queuedStatus)
 	lockQueueWorker(t, queue)
@@ -57,6 +62,40 @@ func TestQueuedRendererPinSurvivesInPlaceRebuildAndReusesSameBytes(t *testing.T)
 	}
 }
 
+// TestRendererPinsOfDifferentBytesAreSeparatePinnedFiles
+//
+//	tests: pinQueuedRenderer
+//	behaviour: two renderers with different bytes get two different pinned commands, each with its bytes
+//	added: 2026-12-11
+//	anti-test of: TestConcurrentRendererPinsReuseOnePublishedFile
+func TestRendererPinsOfDifferentBytesAreSeparatePinnedFiles(t *testing.T) {
+	// A pin that kept one file for every renderer passes the positive,
+	// whose renderers are the same bytes, and fails here.
+	root := t.TempDir()
+	var pinned []string
+	for folder, body := range map[string]string{"one": "#!/bin/sh\nexit 0\n",
+		"two": "#!/bin/sh\nexit 1\n"} {
+		put(t, root, filepath.Join(folder, "slayer"), body)
+		source := filepath.Join(root, folder, "slayer")
+		if err := os.Chmod(source, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		path, err := pinQueuedRenderer(root, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pinned = append(pinned, path)
+	}
+	if pinned[0] == pinned[1] {
+		t.Fatalf("both renderers were pinned to %q", pinned[0])
+	}
+}
+
+// TestConcurrentRendererPinsReuseOnePublishedFile
+//
+//	tests: pinQueuedRenderer, publishRendererPin
+//	behaviour: concurrent pins of one renderer end with a single published file
+//	added: 2026-12-09
 func TestConcurrentRendererPinsReuseOnePublishedFile(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "slayer", "#!/bin/sh\nexit 0\n")
@@ -89,6 +128,12 @@ func TestConcurrentRendererPinsReuseOnePublishedFile(t *testing.T) {
 	}
 }
 
+// TestQueuedRendererPinRefusesChangedStoredBytes
+//
+//	tests: pinQueuedRenderer, checkRendererPin
+//	behaviour: a pin whose stored bytes changed is refused and left as it was, where same bytes reuse it
+//	added: 2026-12-09
+//	anti-test of: TestQueuedRendererPinSurvivesInPlaceRebuildAndReusesSameBytes
 func TestQueuedRendererPinRefusesChangedStoredBytes(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "slayer")

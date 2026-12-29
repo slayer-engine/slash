@@ -2,19 +2,24 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
+	"context"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/slayer-engine/slash/cmd/slash/mocks"
 	"github.com/slayer-engine/slayer/set"
 	"github.com/slayer-engine/slayer/sets"
+	"go.uber.org/mock/gomock"
 )
 
+// TestSketchFromSavesSeparateCandidateAndReportsActualChanges
+//
+//	tests: withSketchSource, sketchChanges, showSketchChanges
+//	behaviour: a follow-up saves a separate candidate and reports the structural changes it made
+//	added: 2026-12-09
 func TestSketchFromSavesSeparateCandidateAndReportsActualChanges(t *testing.T) {
 	root := smallCheckout(t)
 	original := "# preserve the original bytes\n" + string(sets.ClayBall())
@@ -23,7 +28,7 @@ func TestSketchFromSavesSeparateCandidateAndReportsActualChanges(t *testing.T) {
 	scene := candidate["scene"].(map[string]any)
 	scene["name"] = "new showing"
 	scene["film"].(map[string]any)["exposure"] = 1.4
-	prompts := fixtureSketchFollowup(t, root, answerJSON(t, candidate, []string{}))
+	prompts := mockedFollowup(t, root, answerJSON(t, candidate, []string{}))
 	t.Chdir(root)
 	for _, shell := range []bool{false, true} {
 		out, errs, failed := runSketchProvider(t, root, shell,
@@ -53,37 +58,36 @@ func TestSketchFromSavesSeparateCandidateAndReportsActualChanges(t *testing.T) {
 	}
 }
 
-// fixtureSketchFollowup uses a loopback model and a queue acknowledgement.
-func fixtureSketchFollowup(t *testing.T, root, reply string) <-chan string {
+// mockedModel serves the server book with a generated model mock that
+// answers every request with reply and sends each prompt to the channel.
+// A second prompt than the channel has room for is an error; a nil
+// channel takes no note of the prompts.
+func mockedModel(t *testing.T, reply string, prompts chan<- string) {
+	t.Helper()
+	model := mocks.NewMockModeller(gomock.NewController(t))
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, prompt string) (string, error) {
+			if prompts == nil {
+				return reply, nil
+			}
+			select {
+			case prompts <- prompt:
+			default:
+				t.Error("unexpected extra model request")
+			}
+			return reply, nil
+		}).AnyTimes()
+	serving(t, model)
+}
+
+// mockedFollowup is a checkout for sketch follow-ups: a model mock that
+// answers with reply, and a queue acknowledgement.
+func mockedFollowup(t *testing.T, root, reply string) <-chan string {
 	t.Helper()
 	put(t, root, setSchemaFile, string(set.EcosystemV2Schema()))
 	prompts := make(chan string, 2)
-	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, req *http.Request) {
-		if req.Method == http.MethodGet {
-			return
-		}
-		var incoming struct{ Messages []message }
-		if req.Method != http.MethodPost || req.URL.Path != "/v1/chat/completions" ||
-			json.NewDecoder(req.Body).Decode(&incoming) != nil || len(incoming.Messages) != 2 {
-			t.Error("unexpected model request")
-			out.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		select {
-		case prompts <- incoming.Messages[1].Content:
-		default:
-			t.Error("unexpected extra model request")
-			out.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if err := json.NewEncoder(out).Encode(map[string]any{"choices": []any{
-			map[string]any{"message": message{Role: "assistant", Content: reply}},
-		}}); err != nil {
-			t.Error(err)
-		}
-	}))
-	t.Cleanup(server.Close)
-	put(t, root, "crush.json", `{"providers":{"fixture":{"base_url":"`+server.URL+`","models":[{"id":"fixture"}]}}}`)
+	mockedModel(t, reply, prompts)
+	put(t, root, "crush.json", `{"providers":{"fixture":{"base_url":"http://127.0.0.1:1/v1","models":[{"id":"fixture"}]}}}`)
 	put(t, root, "slayer.config", "rash-crush-config "+filepath.Join(root, "crush.json")+"\n")
 	put(t, root, "bin/slayer", "#!/bin/sh\nexit 99\n")
 	put(t, root, "azazel", `#!/bin/sh
@@ -127,6 +131,12 @@ func checkSketchSnapshot(t *testing.T, path string) {
 	}
 }
 
+// TestSketchFromRefusesMissingFilesAndExternalSourcesBeforeOpeningModel
+//
+//	tests: readSketchSource, readSketchFile
+//	behaviour: missing, external, oversize and non-regular sources are refused before a model opens
+//	added: 2026-12-09
+//	anti-test of: TestSketchFromSavesSeparateCandidateAndReportsActualChanges
 func TestSketchFromRefusesMissingFilesAndExternalSourcesBeforeOpeningModel(t *testing.T) {
 	root := smallCheckout(t)
 	t.Chdir(root)
@@ -153,6 +163,11 @@ func TestSketchFromRefusesMissingFilesAndExternalSourcesBeforeOpeningModel(t *te
 	}
 }
 
+// TestSketchFromHostedLimitIncludesTheSourceAndDescription
+//
+//	tests: withSketchSource
+//	behaviour: the hosted size limit counts the source set and the description together
+//	added: 2026-12-09
 func TestSketchFromHostedLimitIncludesTheSourceAndDescription(t *testing.T) {
 	root := smallCheckout(t)
 	put(t, root, "source.yaml", string(sets.ClayBall())+"# "+strings.Repeat("x", 20<<10))
@@ -167,6 +182,11 @@ func TestSketchFromHostedLimitIncludesTheSourceAndDescription(t *testing.T) {
 	}
 }
 
+// TestSketchFromPaidNoticeIncludesTheSource
+//
+//	tests: previewSketchRequest, sketchRequestContent
+//	behaviour: the paid notice names the source set as well as the request
+//	added: 2026-12-09
 func TestSketchFromPaidNoticeIncludesTheSource(t *testing.T) {
 	t.Setenv(openAIKey, "")
 	out, errs, failed := runSketchProvider(t, "", false,

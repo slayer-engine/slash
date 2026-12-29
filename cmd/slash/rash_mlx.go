@@ -44,10 +44,9 @@ func configuredNativeAdapter(notices io.Writer) (rashTarget, Modeller, error) {
 	if err != nil {
 		return rashTarget{}, nil, fmt.Errorf("--provider mlx needs runtime, base and pack in %s: %w", path, err)
 	}
-	schema, err := config.NewSchema[mlxAuthorConfig]()
-	if err != nil {
-		return rashTarget{}, nil, err
-	}
+	// The configuration type is fixed and its tags are valid, so a schema
+	// is always made for it.
+	schema, _ := config.NewSchema[mlxAuthorConfig]()
 	var values mlxAuthorConfig
 	if err := schema.Read(path, raw, &values); err != nil {
 		return rashTarget{}, nil, err
@@ -180,7 +179,7 @@ func (author mlxSceneAuthor) Complete(ctx context.Context, _, words string) (str
 	if strings.TrimSpace(words) == "" || len(words) > 16<<10 {
 		return "", errors.New("the MLX scene adapter takes a brief of 1 to 16384 bytes")
 	}
-	file, err := os.CreateTemp("", "slayer-mlx-scene-*.prompt")
+	file, err := files.CreateTemp("", "slayer-mlx-scene-*.prompt")
 	if err != nil {
 		return "", err
 	}
@@ -192,7 +191,7 @@ func (author mlxSceneAuthor) Complete(ctx context.Context, _, words string) (str
 	if err != nil {
 		return "", err
 	}
-	return inNativeGPULane(ctx, author.notices, func(held context.Context) (string, error) {
+	return mlxLane(ctx, author.notices, func(held context.Context) (string, error) {
 		held, cancel := context.WithTimeout(held, askTimeout)
 		defer cancel()
 		cmd := exec.CommandContext(held, author.runtime, "lora", "eval", "--model", author.base, "--adapter", author.pack,

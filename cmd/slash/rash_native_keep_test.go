@@ -10,6 +10,11 @@ import (
 	yaml "gopkg.in/yaml.v3"
 )
 
+// TestNativeKeepSeparatesExistingAndNewRolesInModelRepair
+//
+//	tests: nativeKeepFor, nativeKeepRepair.apply, checkedNativeReply, readNativeSelection
+//	behaviour: a name collision with an existing subject is repaired by keeping it and adding the new one
+//	added: 2026-12-09
 func TestNativeKeepSeparatesExistingAndNewRolesInModelRepair(t *testing.T) {
 	env := nativeEvidence{
 		ID: "water/day", Kind: nativeSet, Cameras: []string{"quay"},
@@ -53,7 +58,15 @@ func TestNativeKeepSeparatesExistingAndNewRolesInModelRepair(t *testing.T) {
 	}
 }
 
+// TestNativeKeepRequiresTheOnlyExistingIdenticalKindAndAnExactOne
+//
+//	tests: nativeKeepFor, nativeKeepRepair.apply, checkNativeKeptInstances
+//	behaviour: unsafe counts, unmatched kinds and invalid keep decisions are refused
+//	added: 2026-12-09
+//	anti-test of: TestNativeKeepSeparatesExistingAndNewRolesInModelRepair
 func TestNativeKeepRequiresTheOnlyExistingIdenticalKindAndAnExactOne(t *testing.T) {
+	// A broken implementation that keeps whatever collides passes the
+	// repair test and fails here.
 	env := nativeEvidence{
 		ID: "water/day", Kind: nativeSet,
 		Instances: []nativeInstance{{Name: "sampan", Kind: "sampan"}},

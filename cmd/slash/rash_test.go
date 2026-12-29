@@ -100,6 +100,32 @@ func paints(t *testing.T, drawer *mocks.MockDrawer, setPath *string) {
 		})
 }
 
+// TestRashSaysTheDrawersFailureAndLeavesOutTheOmissions
+//
+//	tests: rashSession.handle
+//	behaviour: a drawer that fails gives its error, said with the rash prefix, and no omission list
+//	added: 2026-12-11
+//	anti-test of: TestRashDrawsAGoodAnswerAndSaysWhatItLeftOut
+func TestRashSaysTheDrawersFailureAndLeavesOutTheOmissions(t *testing.T) {
+	// A session that ignored the drawer's error passes the positive, whose
+	// drawer paints, and lists the omissions of a picture never drawn here.
+	chat, model, drawer, out := opened(t)
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(goodAnswer(t, []string{"speed is not drawn"}), nil)
+	drawer.EXPECT().Draw(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(errors.New("no gpu"))
+	err := chat.handle(t.Context(), request{words: "a ball"})
+	if err == nil || !strings.Contains(out.String(), "rash: no gpu") ||
+		strings.Contains(out.String(), "omissions") {
+		t.Errorf("got %v:\n%s", err, out.String())
+	}
+}
+
+// TestRashDrawsAGoodAnswerAndSaysWhatItLeftOut
+//
+//	tests: rashSession.handle
+//	behaviour: a good answer is sent the words, saved in a dated folder, drawn and its omissions listed
+//	added: 2026-12-09
 func TestRashDrawsAGoodAnswerAndSaysWhatItLeftOut(t *testing.T) {
 	chat, model, drawer, out := opened(t)
 	var asked string
@@ -132,6 +158,34 @@ func TestRashDrawsAGoodAnswerAndSaysWhatItLeftOut(t *testing.T) {
 	}
 }
 
+// TestRashListsEveryOmissionOnItsOwnLine
+//
+//	tests: rashSession.handle
+//	behaviour: two omissions are each listed and the plain statement of none is not made
+//	added: 2026-12-11
+//	anti-test of: TestRashSaysWhenNothingWasLeftOut
+func TestRashListsEveryOmissionOnItsOwnLine(t *testing.T) {
+	// A session that always said there were no omissions passes the
+	// positive, whose list is empty, and lists nothing here.
+	chat, model, drawer, out := opened(t)
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(goodAnswer(t, []string{"speed is not drawn", "wind is not drawn"}), nil)
+	var setPath string
+	paints(t, drawer, &setPath)
+	if err := chat.handle(t.Context(), request{words: "a ball"}); err != nil {
+		t.Fatal(err)
+	}
+	wants(t, out.String(), "  - speed is not drawn\n", "  - wind is not drawn\n")
+	if strings.Contains(out.String(), "reported no omissions") {
+		t.Errorf("said there were none:\n%s", out.String())
+	}
+}
+
+// TestRashSaysWhenNothingWasLeftOut
+//
+//	tests: rashSession.handle
+//	behaviour: an answer that left nothing out says so plainly and prints no list
+//	added: 2026-12-09
 func TestRashSaysWhenNothingWasLeftOut(t *testing.T) {
 	chat, model, drawer, out := opened(t)
 	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -149,6 +203,30 @@ func TestRashSaysWhenNothingWasLeftOut(t *testing.T) {
 	}
 }
 
+// TestRashAsksOnceWhenTheFirstAnswerIsAccepted
+//
+//	tests: rashSession.handle
+//	behaviour: an answer the reader accepts is the only one asked for
+//	added: 2026-12-11
+//	anti-test of: TestRashSendsTheReadersErrorBack
+func TestRashAsksOnceWhenTheFirstAnswerIsAccepted(t *testing.T) {
+	// A session that always asked a second time passes the positive, which
+	// needs two answers, and makes a second call the mock refuses here.
+	chat, model, drawer, _ := opened(t)
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(goodAnswer(t, nil), nil)
+	var setPath string
+	paints(t, drawer, &setPath)
+	if err := chat.handle(t.Context(), request{words: "a ball"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestRashSendsTheReadersErrorBack
+//
+//	tests: rashSession.handle, rashSession.check
+//	behaviour: a refused set is asked again with the reader's exact error and the next answer is drawn
+//	added: 2026-12-09
 func TestRashSendsTheReadersErrorBack(t *testing.T) {
 	chat, model, drawer, _ := opened(t)
 	_, _, refusalError := chat.check(badAnswer(t), request{})
@@ -176,6 +254,36 @@ func TestRashSendsTheReadersErrorBack(t *testing.T) {
 	}
 }
 
+// TestRashDrawsAnAnswerThatComesOnTheLastTry
+//
+//	tests: rashSession.handle
+//	behaviour: two refused sets and then a good one are drawn and not refused
+//	added: 2026-12-11
+//	anti-test of: TestRashGivesUpAtTheLimitAndDrawsNothing
+func TestRashDrawsAnAnswerThatComesOnTheLastTry(t *testing.T) {
+	// A session that gave up one try early passes the positive, which
+	// refuses every try, and gives up on the good third answer here.
+	chat, model, drawer, out := opened(t)
+	gomock.InOrder(
+		model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(badAnswer(t), nil).Times(rashAttempts-1),
+		model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(goodAnswer(t, nil), nil))
+	var setPath string
+	paints(t, drawer, &setPath)
+	if err := chat.handle(t.Context(), request{words: "a ball"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "refused after") {
+		t.Errorf("a drawn answer was refused:\n%s", out.String())
+	}
+}
+
+// TestRashGivesUpAtTheLimitAndDrawsNothing
+//
+//	tests: rashSession.handle
+//	behaviour: after three refused sets the refusal and the last set are said and nothing is saved
+//	added: 2026-12-09
 func TestRashGivesUpAtTheLimitAndDrawsNothing(t *testing.T) {
 	chat, model, _, out := opened(t)
 	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -196,6 +304,37 @@ func TestRashGivesUpAtTheLimitAndDrawsNothing(t *testing.T) {
 	}
 }
 
+// TestRashSaysNothingOfAStanzaWhenNoneIsGiven
+//
+//	tests: rashSession.handle
+//	behaviour: a request with no stanza is sent without the words that hold a stanza fixed
+//	added: 2026-12-11
+//	anti-test of: TestRashKeepsAGivenStanza
+func TestRashSaysNothingOfAStanzaWhenNoneIsGiven(t *testing.T) {
+	// A session that always told the model to keep a stanza passes the
+	// positive, which gives one, and does so here with none.
+	chat, model, drawer, _ := opened(t)
+	var asked string
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, text string) (string, error) {
+			asked = text
+			return goodAnswer(t, nil), nil
+		})
+	var setPath string
+	paints(t, drawer, &setPath)
+	if err := chat.handle(t.Context(), request{words: "at dawn"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(asked, "do not change it") {
+		t.Errorf("the model was told to keep a stanza there was not:\n%s", asked)
+	}
+}
+
+// TestRashKeepsAGivenStanza
+//
+//	tests: rashSession.handle
+//	behaviour: a given stanza is sent to the model as fixed, with its text
+//	added: 2026-12-09
 func TestRashKeepsAGivenStanza(t *testing.T) {
 	chat, model, drawer, _ := opened(t)
 	var asked string
@@ -216,6 +355,33 @@ func TestRashKeepsAGivenStanza(t *testing.T) {
 	}
 }
 
+// TestRashDrawsAnAnswerThatHoldsTheStanza
+//
+//	tests: rashSession.handle
+//	behaviour: an answer that holds the given stanza unchanged is drawn and not refused
+//	added: 2026-12-11
+//	anti-test of: TestRashRefusesAnAnswerThatAltersTheStanza
+func TestRashDrawsAnAnswerThatHoldsTheStanza(t *testing.T) {
+	// A session that refused every answer when a stanza was given passes
+	// the positive and refuses a faithful one here.
+	chat, model, drawer, out := opened(t)
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(goodAnswer(t, nil), nil)
+	var setPath string
+	paints(t, drawer, &setPath)
+	if err := chat.handle(t.Context(), request{given: clayStanza(1)}); err != nil {
+		t.Fatalf("got %v:\n%s", err, out.String())
+	}
+	if setPath == "" || strings.Contains(out.String(), "refused after") {
+		t.Errorf("nothing was drawn:\n%s", out.String())
+	}
+}
+
+// TestRashRefusesAnAnswerThatAltersTheStanza
+//
+//	tests: rashSession.handle
+//	behaviour: an answer that changes the given stanza is sent back with the difference and then refused
+//	added: 2026-12-09
 func TestRashRefusesAnAnswerThatAltersTheStanza(t *testing.T) {
 	chat, model, _, out := opened(t)
 	var again string
@@ -243,6 +409,32 @@ func TestRashRefusesAnAnswerThatAltersTheStanza(t *testing.T) {
 	}
 }
 
+// TestRashPromptStopsWhenTheInputFails
+//
+//	tests: rashSession.prompts
+//	behaviour: a line that arrives with a read error is not answered and the prompt ends
+//	added: 2026-12-11
+//	anti-test of: TestRashPromptReadsUntilAnEmptyLineAndExit
+func TestRashPromptStopsWhenTheInputFails(t *testing.T) {
+	// A prompt that ignored the read error passes the positive, whose reads
+	// succeed, and asks the model (which the mock refuses) here.
+	chat, _, _, _ := opened(t)
+	var reads int
+	read := func(string) (string, error) {
+		reads++
+		return "a ball", errors.New("input closed")
+	}
+	chat.prompts(t.Context(), read, "rash> ")
+	if reads != 1 {
+		t.Errorf("read %d times", reads)
+	}
+}
+
+// TestRashPromptReadsUntilAnEmptyLineAndExit
+//
+//	tests: rashSession.prompts
+//	behaviour: a prompt answers a line, reads the next, and stops at exit without reading on
+//	added: 2026-12-09
 func TestRashPromptReadsUntilAnEmptyLineAndExit(t *testing.T) {
 	chat, model, drawer, _ := opened(t)
 	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -263,6 +455,37 @@ func TestRashPromptReadsUntilAnEmptyLineAndExit(t *testing.T) {
 	}
 }
 
+// TestRashPromptGivesNoHintForAPlainDescription
+//
+//	tests: rashSession.prompts
+//	behaviour: a plain description typed at the prompt is drawn and no quoting hint is said
+//	added: 2026-12-11
+//	anti-test of: TestRashPromptRefusesAWordSplitStanzaWithTheHint
+func TestRashPromptGivesNoHintForAPlainDescription(t *testing.T) {
+	// A prompt that always said to quote passes the positive and says it
+	// here over a request it should have drawn.
+	chat, model, drawer, out := opened(t)
+	model.EXPECT().Complete(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(goodAnswer(t, nil), nil)
+	var setPath string
+	paints(t, drawer, &setPath)
+	lines := []string{"a clay ball", ""}
+	read := func(string) (string, error) {
+		line := lines[0]
+		lines = lines[1:]
+		return line, nil
+	}
+	chat.prompts(t.Context(), read, "rash> ")
+	if setPath == "" || strings.Contains(out.String(), "quote it") {
+		t.Errorf("drawn %q:\n%s", setPath, out.String())
+	}
+}
+
+// TestRashPromptRefusesAWordSplitStanzaWithTheHint
+//
+//	tests: rashSession.prompts
+//	behaviour: a stanza typed with its words split is refused with a hint to quote it
+//	added: 2026-12-09
 func TestRashPromptRefusesAWordSplitStanzaWithTheHint(t *testing.T) {
 	chat, _, _, out := opened(t)
 	lines := []string{"orca: kind: orca pose: spyhop", ""}
@@ -277,6 +500,28 @@ func TestRashPromptRefusesAWordSplitStanzaWithTheHint(t *testing.T) {
 	}
 }
 
+// TestInstructionNamesTheKindsItIsGiven
+//
+//	tests: instructionFor
+//	behaviour: the instruction lists the kinds it is given and no others
+//	added: 2026-12-11
+//	anti-test of: TestInstructionTellsTheModelASpeedIsTheWake
+func TestInstructionNamesTheKindsItIsGiven(t *testing.T) {
+	// An instruction that named a fixed list of kinds passes the positive,
+	// whose kinds are that list, and names them here.
+	text := instructionFor([]byte(`{"type":"object"}`),
+		[]string{"zebra", "okapi"}, string(sets.ClayBall()))
+	if !strings.Contains(text, "The manufactory's kinds: zebra, okapi") ||
+		strings.Contains(text, "kinds: alfa-hero") {
+		t.Errorf("the kinds are wrong:\n%s", text)
+	}
+}
+
+// TestInstructionTellsTheModelASpeedIsTheWake
+//
+//	tests: instructionFor
+//	behaviour: the instruction teaches that speed is a wake, with the schema, kinds and an example
+//	added: 2026-12-09
 func TestInstructionTellsTheModelASpeedIsTheWake(t *testing.T) {
 	text := instructionFor([]byte(`{"type":"object"}`),
 		[]string{"alfa-hero", "orca"}, string(sets.ClayBall()))

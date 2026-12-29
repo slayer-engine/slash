@@ -87,6 +87,12 @@ func undone(t *testing.T) *walked {
 	return walk
 }
 
+// TestKeepRecordsTheYesOnTheNewestAppliedTurn
+//
+//	tests: Session.Keep, Turn.Word
+//	behaviour: Keep records the yes on the newest applied turn, passing over a declined one after it
+//	added: 2026-12-09
+//	anti-test of: TestKeepLeavesTheWordWhenTheRecordWillNotTake
 func TestKeepRecordsTheYesOnTheNewestAppliedTurn(t *testing.T) {
 	walk := oneTurn(t)
 	walk.rig.ask(walk.session, declinedScript(t, walk.scenes.second))
@@ -102,6 +108,11 @@ func TestKeepRecordsTheYesOnTheNewestAppliedTurn(t *testing.T) {
 	}
 }
 
+// TestKeepRefusesWhenThereIsNothingToKeep
+//
+//	tests: Session.Keep
+//	behaviour: with no turn, or only a declined turn, Keep is refused
+//	added: 2026-12-09
 func TestKeepRefusesWhenThereIsNothingToKeep(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -111,6 +122,11 @@ func TestKeepRefusesWhenThereIsNothingToKeep(t *testing.T) {
 	wantRefusal(t, session.Keep())
 }
 
+// TestKeepRefusesATurnThatHasAWord
+//
+//	tests: Session.Keep
+//	behaviour: a turn that was already kept cannot be kept again
+//	added: 2026-12-09
 func TestKeepRefusesATurnThatHasAWord(t *testing.T) {
 	walk := oneTurn(t)
 	walk.rig.add(nil)
@@ -120,11 +136,21 @@ func TestKeepRefusesATurnThatHasAWord(t *testing.T) {
 	wantRefusal(t, walk.session.Keep())
 }
 
+// TestKeepRefusesAfterUndo
+//
+//	tests: Session.Keep, Session.Undo
+//	behaviour: a turn that was undone cannot be kept
+//	added: 2026-12-09
 func TestKeepRefusesAfterUndo(t *testing.T) {
 	walk := undone(t)
 	wantRefusal(t, walk.session.Keep())
 }
 
+// TestKeepLeavesTheWordWhenTheRecordWillNotTake
+//
+//	tests: Session.Keep, Turn.Word
+//	behaviour: a Keep the record refuses leaves the word unsaid, and the same Keep later goes through
+//	added: 2026-12-09
 func TestKeepLeavesTheWordWhenTheRecordWillNotTake(t *testing.T) {
 	walk := oneTurn(t)
 	cause := errors.New("disk full")
@@ -143,6 +169,11 @@ func TestKeepLeavesTheWordWhenTheRecordWillNotTake(t *testing.T) {
 	}
 }
 
+// TestUndoGivesBackTheSceneBeforeTheTurn
+//
+//	tests: Session.Undo, Turn.Word
+//	behaviour: Undo makes the scene before the turn the scene in hand and marks the turn undone
+//	added: 2026-12-09
 func TestUndoGivesBackTheSceneBeforeTheTurn(t *testing.T) {
 	walk := undone(t)
 	walk.wantInHand(t, walk.scenes.first)
@@ -152,6 +183,11 @@ func TestUndoGivesBackTheSceneBeforeTheTurn(t *testing.T) {
 	}
 }
 
+// TestUndoTakesBackOneTurnAtATime
+//
+//	tests: Session.Undo
+//	behaviour: two Undos take back two turns newest first, and a third is refused
+//	added: 2026-12-09
 func TestUndoTakesBackOneTurnAtATime(t *testing.T) {
 	walk := twoTurns(t)
 	walk.rig.undoTo(walk.scenes.second, nil, nil)
@@ -169,6 +205,11 @@ func TestUndoTakesBackOneTurnAtATime(t *testing.T) {
 	wantRefusal(t, walk.session.Undo())
 }
 
+// TestUndoTakesBackATurnThatWasKept
+//
+//	tests: Session.Undo, Session.Keep
+//	behaviour: a kept turn can still be undone, and its word becomes undo
+//	added: 2026-12-09
 func TestUndoTakesBackATurnThatWasKept(t *testing.T) {
 	walk := oneTurn(t)
 	walk.rig.add(nil)
@@ -184,6 +225,12 @@ func TestUndoTakesBackATurnThatWasKept(t *testing.T) {
 	}
 }
 
+// TestUndoRefusesWhenNoTurnWasApplied
+//
+//	tests: Session.Undo
+//	behaviour: with no turn, or only a declined turn, Undo is refused
+//	added: 2026-12-09
+//	anti-test of: TestUndoGivesBackTheSceneBeforeTheTurn
 func TestUndoRefusesWhenNoTurnWasApplied(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -193,6 +240,12 @@ func TestUndoRefusesWhenNoTurnWasApplied(t *testing.T) {
 	wantRefusal(t, session.Undo())
 }
 
+// TestUndoFailsWithoutMovingTheScene
+//
+//	tests: Session.Undo
+//	behaviour: an unreadable, wrong or unwritable copy, or a failed record, refuses Undo and moves nothing
+//	added: 2026-12-09
+//	anti-test of: TestUndoTakesBackATurnThatWasKept
 func TestUndoFailsWithoutMovingTheScene(t *testing.T) {
 	cause := errors.New("it broke")
 	cases := map[string]func(*walked){
@@ -227,6 +280,11 @@ func TestUndoFailsWithoutMovingTheScene(t *testing.T) {
 	}
 }
 
+// TestRedoBringsBackTheTurnUndoTookAway
+//
+//	tests: Session.Redo, Turn.Word
+//	behaviour: Redo brings back the undone turn's scene with its word unsaid, and a second Redo is refused
+//	added: 2026-12-09
 func TestRedoBringsBackTheTurnUndoTookAway(t *testing.T) {
 	walk := undone(t)
 	walk.rig.undoTo(walk.scenes.second, nil, nil)
@@ -242,6 +300,11 @@ func TestRedoBringsBackTheTurnUndoTookAway(t *testing.T) {
 	wantRefusal(t, walk.session.Redo())
 }
 
+// TestRedoBringsBackTurnsNewestUndoneFirst
+//
+//	tests: Session.Redo, Session.Undo
+//	behaviour: after two Undos, two Redos bring the turns back oldest first
+//	added: 2026-12-09
 func TestRedoBringsBackTurnsNewestUndoneFirst(t *testing.T) {
 	walk := twoTurns(t)
 	backwards := []*setdoc.Document{walk.scenes.second, walk.scenes.first}
@@ -262,17 +325,34 @@ func TestRedoBringsBackTurnsNewestUndoneFirst(t *testing.T) {
 	}
 }
 
+// TestRedoRefusesWhenNothingWasUndone
+//
+//	tests: Session.Redo
+//	behaviour: Redo on a session where nothing was undone is refused
+//	added: 2026-12-09
+//	anti-test of: TestRedoBringsBackTurnsNewestUndoneFirst
 func TestRedoRefusesWhenNothingWasUndone(t *testing.T) {
 	walk := oneTurn(t)
 	wantRefusal(t, walk.session.Redo())
 }
 
+// TestRedoRefusesAfterANewTurn
+//
+//	tests: Session.Redo, Session.Ask
+//	behaviour: a turn taken after an Undo clears what Redo could bring back
+//	added: 2026-12-09
 func TestRedoRefusesAfterANewTurn(t *testing.T) {
 	walk := undone(t)
 	walk.rig.ask(walk.session, declinedScript(t, walk.session.Document()))
 	wantRefusal(t, walk.session.Redo())
 }
 
+// TestRedoFailsWithoutMovingTheScene
+//
+//	tests: Session.Redo
+//	behaviour: an unreadable copy, an unwritable scene file or a failed record refuses Redo and moves nothing
+//	added: 2026-12-09
+//	anti-test of: TestRedoBringsBackTheTurnUndoTookAway
 func TestRedoFailsWithoutMovingTheScene(t *testing.T) {
 	cause := errors.New("it broke")
 	cases := map[string]func(*walked){
@@ -303,6 +383,11 @@ func TestRedoFailsWithoutMovingTheScene(t *testing.T) {
 	}
 }
 
+// TestRefreshLeavesAFileThatIsTheSceneInHand
+//
+//	tests: Session.Refresh
+//	behaviour: a scene file that holds the scene in hand is no change, and Refresh says so
+//	added: 2026-12-09
 func TestRefreshLeavesAFileThatIsTheSceneInHand(t *testing.T) {
 	walk := oneTurn(t)
 	walk.rig.read(edits.SceneFile, bytesOf(t, walk.scenes.second), nil)
@@ -313,6 +398,11 @@ func TestRefreshLeavesAFileThatIsTheSceneInHand(t *testing.T) {
 	walk.wantInHand(t, walk.scenes.second)
 }
 
+// TestRefreshTakesAFileThatOnlyLooksDifferent
+//
+//	tests: Session.Refresh
+//	behaviour: a file respaced or commented is taken as the scene in hand, once, byte for byte
+//	added: 2026-12-09
 func TestRefreshTakesAFileThatOnlyLooksDifferent(t *testing.T) {
 	texts := map[string]string{
 		"respaced":  "hip:   1.5\nshoulder:    2\n",
@@ -360,6 +450,12 @@ func (walk *walked) handEdit(t *testing.T) (string, *setdoc.Document) {
 	return before, hand
 }
 
+// TestRefreshTakesWhatAPersonWroteInTheFile
+//
+//	tests: Session.Refresh
+//	behaviour: a scene file a person changed becomes the scene in hand, recorded as made by hand
+//	added: 2026-12-09
+//	anti-test of: TestRefreshLeavesAFileThatIsTheSceneInHand
 func TestRefreshTakesWhatAPersonWroteInTheFile(t *testing.T) {
 	walk := oneTurn(t)
 	before, hand := walk.handEdit(t)
@@ -371,6 +467,11 @@ func TestRefreshTakesWhatAPersonWroteInTheFile(t *testing.T) {
 	walk.rig.wantLast(handLine(walk.rig.tick(), before, hashOf(t, hand)))
 }
 
+// TestRefreshMakesWhatWasTakenTheNextBefore
+//
+//	tests: Session.Refresh, Session.Ask
+//	behaviour: after a hand edit is taken, the next turn is cut from that scene
+//	added: 2026-12-09
 func TestRefreshMakesWhatWasTakenTheNextBefore(t *testing.T) {
 	walk := oneTurn(t)
 	walk.handEdit(t)
@@ -382,6 +483,11 @@ func TestRefreshMakesWhatWasTakenTheNextBefore(t *testing.T) {
 		appliedScript(t, walk.session.Document(), after))
 }
 
+// TestRefreshClearsWhatRedoCouldBringBack
+//
+//	tests: Session.Refresh, Session.Redo
+//	behaviour: a hand edit taken by Refresh clears what Redo could bring back
+//	added: 2026-12-09
 func TestRefreshClearsWhatRedoCouldBringBack(t *testing.T) {
 	walk := undone(t)
 	walk.handEdit(t)
@@ -391,6 +497,12 @@ func TestRefreshClearsWhatRedoCouldBringBack(t *testing.T) {
 	wantRefusal(t, walk.session.Redo())
 }
 
+// TestRefreshFailsWithoutMovingTheScene
+//
+//	tests: Session.Refresh
+//	behaviour: an unreadable or non-YAML file, or a copy or record that will not write, moves nothing
+//	added: 2026-12-09
+//	anti-test of: TestRefreshTakesAFileThatOnlyLooksDifferent
 func TestRefreshFailsWithoutMovingTheScene(t *testing.T) {
 	cause := errors.New("it broke")
 	hand := document(t, handScene)

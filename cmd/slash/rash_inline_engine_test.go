@@ -10,10 +10,32 @@ import (
 
 	"github.com/slayer-engine/slayer/set"
 	yaml "gopkg.in/yaml.v3"
+	"mvdan.cc/sh/v3/interp"
 )
 
 const inlineEngineFixture = `{"cylinders":3,"bore_mm":74,"stroke_mm":61,"rod_mm":121,"pitch_mm":92,"phase_degrees":[15,163,287],"sleeve_finish":"brass"}`
 
+// TestAnInlineEngineBriefOutsideTwoToSixCylindersIsRefusedBeforeAnyModel
+//
+//	tests: shell.sketchGeneratedEngine
+//	behaviour: an inline engine brief for eight cylinders is refused with no model opened
+//	added: 2026-12-11
+//	anti-test of: TestInlineEngineRequestScope
+func TestAnInlineEngineBriefOutsideTwoToSixCylindersIsRefusedBeforeAnyModel(t *testing.T) {
+	// A shell that accepted any cylinder count passes the scope test and
+	// fails here.
+	found, err := (&shell{}).sketchGeneratedEngine(t.Context(), interp.HandlerContext{}, rashLocal,
+		request{words: "Design a new inline piston engine cutaway with 8 cylinders."})
+	if !found || err == nil || !strings.Contains(err.Error(), "two to six cylinders") {
+		t.Fatalf("got %v, %v", found, err)
+	}
+}
+
+// TestInlineEngineRequestScope
+//
+//	tests: wantsGeneratedInlineEngine
+//	behaviour: new inline engine briefs are recognized and other engine families and questions are not
+//	added: 2026-12-11
 func TestInlineEngineRequestScope(t *testing.T) {
 	for _, words := range []string{
 		"Design a new inline piston engine cutaway with three cylinders.",
@@ -50,6 +72,34 @@ func TestInlineEngineRequestScope(t *testing.T) {
 	}
 }
 
+// TestTheInlineEngineRouteLeavesRemoteProvidersAndSourcesAlone
+//
+//	tests: shell.sketchGeneratedEngine
+//	behaviour: a remote provider, a source scene or a given stanza is not taken by the inline engine route
+//	added: 2026-12-11
+//	anti-test of: TestInlineEngineDefaultsToInlineAndPreservesRequestedCount
+func TestTheInlineEngineRouteLeavesRemoteProvidersAndSourcesAlone(t *testing.T) {
+	// A route that took every provider passes the local sketch test and fails here.
+	const words = "Design a new inline piston engine cutaway with three cylinders."
+	for _, trial := range []struct {
+		provider rashProvider
+		asked    request
+	}{
+		{rashAnthropic, request{words: words}},
+		{rashLocal, request{words: words, given: map[string]any{"orca": true}}},
+		{rashLocal, request{words: "a clay ball"}},
+	} {
+		if found, err := (&shell{}).sketchGeneratedEngine(t.Context(), interp.HandlerContext{}, trial.provider, trial.asked); found || err != nil {
+			t.Errorf("%+v: took the request: %v, %v", trial, found, err)
+		}
+	}
+}
+
+// TestInlineEngineDefaultsToInlineAndPreservesRequestedCount
+//
+//	tests: shell.sketchGeneratedEngine, rashSession.finishInlineEngine
+//	behaviour: a count-only brief becomes a saved inline engine of that count, with its provenance
+//	added: 2026-12-11
 func TestInlineEngineDefaultsToInlineAndPreservesRequestedCount(t *testing.T) {
 	const words = "design a new 3-cylinder engine"
 	root := smallCheckout(t)
@@ -82,6 +132,36 @@ func TestInlineEngineDefaultsToInlineAndPreservesRequestedCount(t *testing.T) {
 	}
 }
 
+// TestADesignOfTheWrongShapeRangeOrPhasingIsRefusedByName
+//
+//	tests: readInlineEngine, inlineEngineDesign.check
+//	behaviour: an oversize reply, a text number, a bad phase list or finish and each range is refused
+//	added: 2026-12-11
+//	anti-test of: TestInlineEngineChecksClosedModelChoicesAndLiteralCount
+func TestADesignOfTheWrongShapeRangeOrPhasingIsRefusedByName(t *testing.T) {
+	// A reader that took any JSON object of the seven names passes the
+	// closed choices test and fails here.
+	for _, trial := range []struct{ reply, message string }{
+		{strings.Repeat(" ", 4100) + inlineEngineFixture, "one compact JSON design"},
+		{strings.Replace(inlineEngineFixture, `"bore_mm":74`, `"bore_mm":"wide"`, 1), "bore_mm must be an integer"},
+		{strings.Replace(inlineEngineFixture, `[15,163,287]`, `"none"`, 1), "phase_degrees must list"},
+		{strings.Replace(inlineEngineFixture, `"brass"`, `7`, 1), "sleeve_finish must be"},
+		{strings.Replace(inlineEngineFixture, `"cylinders":3`, `"cylinders":9`, 1), "between two and six"},
+		{strings.Replace(inlineEngineFixture, `"bore_mm":74`, `"bore_mm":20`, 1), "bore of 40 to 110"},
+		{strings.Replace(inlineEngineFixture, `[15,163,287]`, `[15,15,15]`, 1), "at least two different phases"},
+		{strings.Replace(inlineEngineFixture, `[15,163,287]`, `[15,163]`, 1), "one crank phase per cylinder"},
+	} {
+		if _, err := readInlineEngine(trial.reply, 0); err == nil || !strings.Contains(err.Error(), trial.message) {
+			t.Errorf("%.60q: got %v, want %q", trial.reply, err, trial.message)
+		}
+	}
+}
+
+// TestInlineEngineChecksClosedModelChoicesAndLiteralCount
+//
+//	tests: readInlineEngine, inlineEngineDesign.check
+//	behaviour: a design of closed choices passes, and a bad rod, pitch, phase, finish or count does not
+//	added: 2026-12-11
 func TestInlineEngineChecksClosedModelChoicesAndLiteralCount(t *testing.T) {
 	if _, err := readInlineEngine(inlineEngineFixture, 3); err != nil {
 		t.Fatal(err)
@@ -108,6 +188,48 @@ func TestInlineEngineChecksClosedModelChoicesAndLiteralCount(t *testing.T) {
 	}
 }
 
+// TestAnAssemblyThatDoesNotMatchTheDesignFailsNativeVerification
+//
+//	tests: verifyInlineEngine, inlineEngineWitness
+//	behaviour: unreadable text, a wrong sleeve count, wrong phases and a missing cylinder each fail
+//	added: 2026-12-11
+//	anti-test of: TestInlineEngineCompilesAndWitnessesNativePinPoses
+func TestAnAssemblyThatDoesNotMatchTheDesignFailsNativeVerification(t *testing.T) {
+	// A verifier that trusted the design passes the witness test and fails here.
+	design, err := readInlineEngine(inlineEngineFixture, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := yaml.Marshal(inlineEngineAssembly(design))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verifyInlineEngine([]byte("nope: ["), design); err == nil {
+		t.Error("unreadable text was verified")
+	}
+	four := design
+	four.Cylinders = 4
+	if _, err := verifyInlineEngine(raw, four); err == nil || !strings.Contains(err.Error(), "sleeves") {
+		t.Errorf("a wrong sleeve count gave %v", err)
+	}
+	phased := design
+	phased.Phases = []int{0, 0, 0}
+	if _, err := verifyInlineEngine(raw, phased); err == nil || !strings.Contains(err.Error(), "selected phase") {
+		t.Errorf("wrong phases gave %v", err)
+	}
+	extra := design
+	extra.Phases = append([]int{}, design.Phases...)
+	extra.Phases = append(extra.Phases, 5)
+	if _, err := verifyInlineEngine(raw, extra); err == nil || !strings.Contains(err.Error(), "lacks") {
+		t.Errorf("a missing cylinder gave %v", err)
+	}
+}
+
+// TestInlineEngineCompilesAndWitnessesNativePinPoses
+//
+//	tests: verifyInlineEngine, inlineEngineWitness, saveGeneratedEngine
+//	behaviour: a design compiles to an assembly whose pins witness at 24 samples and a broken crankpin fails
+//	added: 2026-12-11
 func TestInlineEngineCompilesAndWitnessesNativePinPoses(t *testing.T) {
 	design, err := readInlineEngine(inlineEngineFixture, 3)
 	if err != nil {

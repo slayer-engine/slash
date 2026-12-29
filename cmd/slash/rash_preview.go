@@ -6,8 +6,8 @@ package main
 import (
 	"math"
 
-	"github.com/slayer-engine/slash/rash/bench"
 	"github.com/slayer-engine/slash/rash/setdoc"
+	"github.com/slayer-engine/slayer/door/bench"
 )
 
 // The box a preview is fitted in, and the fewest pixels a side of one

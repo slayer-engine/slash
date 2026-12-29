@@ -67,7 +67,7 @@ func recordedRenderPictures(receipt renderReceipt) []string {
 // readStatusFile refuses symlinks and nonregular files, with a hard limit
 // even when a renderer or another process changes the file during status.
 func readStatusFile(path string, limit int64) ([]byte, error) {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	file, err := files.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}

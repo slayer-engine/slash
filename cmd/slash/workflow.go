@@ -131,7 +131,7 @@ func (work workflow) located() (workflow, error) {
 	if work.inside != nil {
 		return work, nil
 	}
-	dir, err := os.Getwd()
+	dir, err := files.Getwd()
 	if err != nil {
 		return work, err
 	}
@@ -154,7 +154,7 @@ func checkoutSlayer(root string) (string, error) {
 	if !withinCheckout(root, binary) {
 		return "", fmt.Errorf("bin/slayer resolves outside the checkout")
 	}
-	info, err := os.Stat(resolved)
+	info, err := files.Stat(resolved)
 	if err != nil {
 		return "", err
 	}

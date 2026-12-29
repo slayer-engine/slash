@@ -7,6 +7,11 @@ import (
 	"testing"
 )
 
+// TestNativePointChoiceUsesOnlyTheCheckedCandidatesAndRevalidates
+//
+//	tests: nativePointChoiceFor, nativePointChoice.apply, nativePointChoice.format, checkedNativeReply
+//	behaviour: a failed origin is repaired by choosing among checked points, which are checked again
+//	added: 2026-12-09
 func TestNativePointChoiceUsesOnlyTheCheckedCandidatesAndRevalidates(t *testing.T) {
 	cause := fmt.Errorf("%w: origin outside the selected shot", errNativeWire)
 	frame := &nativeLayoutFrame{"fixed boat", [3]float64{-1500, 0, 0}}

@@ -6,11 +6,16 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/slayer-engine/slash/rash/model"
+	modelmocks "github.com/slayer-engine/slash/rash/model/mocks"
 	"github.com/slayer-engine/slayer/set"
+	"go.uber.org/mock/gomock"
 )
 
 // whaleFolder and coniferFolder are the packages of the fixture's two
@@ -44,11 +49,32 @@ func taxaFixture(t *testing.T) string {
 func fixtureOwner(kind string) (string, bool) {
 	switch kind {
 	case "orca":
-		return moduleName + "/" + whaleFolder, true
+		return manufactoryModule + "/" + strings.TrimPrefix(whaleFolder,
+			manufactoryPrefix), true
 	case "fir":
-		return moduleName + "/" + coniferFolder, true
+		return manufactoryModule + "/" + strings.TrimPrefix(coniferFolder,
+			manufactoryPrefix), true
 	}
 	return "", false
+}
+
+// fixtureTools is tools whose runner says the go command finds the
+// manufactory module in dir, however often it is asked.
+func fixtureTools(t *testing.T, dir string) loopTools {
+	t.Helper()
+	runner := modelmocks.NewMockRunner(gomock.NewController(t))
+	runner.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any(),
+		manufactoryCommand, gomock.Any()).Return([]byte(dir+"\n"),
+		nil).AnyTimes()
+	return func() (model.Runner, model.Opener) { return runner, nil }
+}
+
+// fixtureLookup is the lookup that finds the manufactory fixture of the
+// checkout at root: the fixture's own folder, handed through the runner.
+func fixtureLookup(t *testing.T, root string) *manufactoryLookup {
+	t.Helper()
+	tools := fixtureTools(t, filepath.Join(root, "manufactory"))
+	return newManufactoryLookup(root, &tools)
 }
 
 // inFixture runs a script in a shell at the root whose only view is the
@@ -56,7 +82,7 @@ func fixtureOwner(kind string) (string, bool) {
 func inFixture(t *testing.T, root, script string) string {
 	t.Helper()
 	return inView(t, root, taxaViewOf(root, []string{"orca", "fir", "stray"},
-		fixtureOwner), script)
+		fixtureOwner, fixtureLookup(t, root)), script)
 }
 
 // inView runs a script in a shell at the root whose only view is this one.
@@ -67,38 +93,42 @@ func inView(t *testing.T, root string, shown view, script string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	inside.tools = fixtureTools(t, filepath.Join(root, "manufactory"))
 	inside.views = []view{shown}
 	inside.loop(context.Background(), scripted(strings.NewReader(script),
 		&out))
 	return out.String()
 }
 
-// realRoot is the slayer checkout these tests run against: SLAYER_CHECKOUT,
-// an enclosing slayer checkout, or a sibling slayer checkout beside slash.
+// realRoot is the slayer module slash's own go.mod requires, as the go
+// command finds it. It is read-only: a test that writes writes elsewhere.
 func realRoot(t *testing.T) string {
 	t.Helper()
-	if chosen := os.Getenv(checkoutEnvironment); chosen != "" {
-		if declares(chosen) {
-			return chosen
-		}
-	}
-	here, err := os.Getwd()
+	return moduleFolder(t, moduleName)
+}
+
+// moduleFolder is the folder the go command gives a module slash requires,
+// in the module cache. It is read-only.
+func moduleFolder(t *testing.T, module string) string {
+	t.Helper()
+	command := exec.CommandContext(t.Context(), "go", "list", "-m", "-f",
+		"{{.Dir}}", module)
+	command.Env = append(os.Environ(), "GOWORK=off")
+	dir, err := command.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if root, err := findRoot(here); err == nil {
-		return root
+	if strings.TrimSpace(string(dir)) == "" {
+		t.Fatalf("go list gave no folder for %s", module)
 	}
-	sibling := filepath.Join(here, "..", "..", "..", "slayer")
-	if declares(sibling) {
-		abs, err := filepath.Abs(sibling)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return abs
-	}
-	t.Fatalf("%v: %s", errNoRoot, here)
-	return ""
+	return strings.TrimSpace(string(dir))
+}
+
+// realLookup is the lookup of the real manufactory, by the real go command
+// from the slayer module at root.
+func realLookup(root string) *manufactoryLookup {
+	tools := loopTools(realTools)
+	return newManufactoryLookup(root, &tools)
 }
 
 // wants fails for each of the pieces the transcript lacks.
@@ -111,8 +141,11 @@ func wants(t *testing.T, out string, pieces ...string) {
 	}
 }
 
-// TestTaxaEntersAndLeaves goes into the view, down to a taxon, and back up
-// and out of the top, to the directory it was entered from.
+// TestTaxaEntersAndLeaves
+//
+//	tests: shell.enter, shell.leaving
+//	behaviour: cd .. from the view's top leaves it, to where it was entered
+//	added: 2026-12-09
 func TestTaxaEntersAndLeaves(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), strings.Join([]string{
 		"cd manufactory/manufacture",
@@ -130,25 +163,33 @@ func TestTaxaEntersAndLeaves(t *testing.T) {
 	}
 }
 
-// TestTaxaRefusesAProgramOnDiskAndCarriesOn: a program from disk cannot
-// run in a view, which has no folder on disk; it is refused, and the
-// shell carries on instead of ending.
+// TestTaxaRefusesAProgramOnDiskAndCarriesOn
+//
+//	tests: shell.diskOnly
+//	behaviour: a program on disk is refused inside a view and the shell carries on
+//	added: 2026-12-09
 func TestTaxaRefusesAProgramOnDiskAndCarriesOn(t *testing.T) {
 	out := inFixture(t, taxaFixture(t),
 		"taxa\n/usr/bin/true 2>&1\necho still here\n")
 	wants(t, out, "/usr/bin/true runs only outside a view", "still here\n")
 }
 
-// TestAProgramOnDiskRunsOutsideAView is the anti-test of the one above:
-// in the checkout, the same program runs.
+// TestAProgramOnDiskRunsOutsideAView
+//
+//	tests: shell.diskOnly
+//	behaviour: the same program on disk runs in the checkout, outside a view
+//	added: 2026-12-09
+//	anti-test of: TestTaxaRefusesAProgramOnDiskAndCarriesOn
 func TestAProgramOnDiskRunsOutsideAView(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "/usr/bin/true && echo ran\n")
 	wants(t, out, "ran\n")
 }
 
-// TestTaxaGroupingSaysWhatItHolds: a taxon folder with no code and no
-// page is a grouping, and entering it names the taxa it holds; it is not
-// a gap in the docs.
+// TestTaxaGroupingSaysWhatItHolds
+//
+//	tests: taxaView.paragraphOf
+//	behaviour: a taxon folder with no code and no page names the taxa it holds
+//	added: 2026-12-09
 func TestTaxaGroupingSaysWhatItHolds(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa\ncd vertebrates/mammals\n")
 	wants(t, out, "# A grouping of taxa: whales.\n")
@@ -157,16 +198,22 @@ func TestTaxaGroupingSaysWhatItHolds(t *testing.T) {
 	}
 }
 
-// TestTaxaPackageWithoutAPageIsAGap is the anti-test of the one above: a
-// taxon with code and no page is still a gap, and says so.
+// TestTaxaPackageWithoutAPageIsAGap
+//
+//	tests: taxaView.paragraphOf
+//	behaviour: a taxon with code and no page is a gap in the docs, and says so
+//	added: 2026-12-09
+//	anti-test of: TestTaxaGroupingSaysWhatItHolds
 func TestTaxaPackageWithoutAPageIsAGap(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa\ncd conifers\n")
 	wants(t, out, "# "+noDocWords+"\n")
 }
 
-// TestBareCdInTaxaGoesToItsTop: a bare cd inside the view goes to the
-// view's top, as a bare cd in the checkout goes to the checkout's root;
-// it does not leave the view.
+// TestBareCdInTaxaGoesToItsTop
+//
+//	tests: shell.guard
+//	behaviour: a bare cd inside the view goes to the view's top and stays in it
+//	added: 2026-12-09
 func TestBareCdInTaxaGoesToItsTop(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), strings.Join([]string{
 		"cd manufactory/manufacture",
@@ -176,8 +223,12 @@ func TestBareCdInTaxaGoesToItsTop(t *testing.T) {
 		"slash (taxa rc-v0.1.10) > pwd\n")
 }
 
-// TestBareCdOutsideAViewGoesToTheRoot is the anti-test of the one above:
-// outside a view, a bare cd still goes to the checkout's root.
+// TestBareCdOutsideAViewGoesToTheRoot
+//
+//	tests: shell.guard
+//	behaviour: a bare cd outside a view goes to the checkout's root
+//	added: 2026-12-09
+//	anti-test of: TestBareCdInTaxaGoesToItsTop
 func TestBareCdOutsideAViewGoesToTheRoot(t *testing.T) {
 	out := inFixture(t, taxaFixture(t),
 		"cd manufactory/manufacture\ncd\npwd\n")
@@ -186,23 +237,34 @@ func TestBareCdOutsideAViewGoesToTheRoot(t *testing.T) {
 		"slash (slayer rc-v0.1.10) > pwd\n")
 }
 
-// TestTaxaTopIsNotTheRoot: from the top of the view, cd .. returns to the
-// checkout directory, and a cd above the checkout is still refused there.
+// TestTaxaTopIsNotTheRoot
+//
+//	tests: shell.leaving
+//	behaviour: a cd above the checkout is refused even from the view's top
+//	added: 2026-12-09
+//	anti-test of: TestTaxaEntersAndLeaves
 func TestTaxaTopIsNotTheRoot(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa\ncd /etc 2>&1\ncd ..\ncd .. 2>&1\n")
 	wants(t, out, "will not go above the checkout root",
 		"slash (slayer rc-v0.1.10) > cd .. 2>&1\n")
 }
 
-// TestTaxaSaysWhatATaxonIs: entering a taxon says its paragraph.
+// TestTaxaSaysWhatATaxonIs
+//
+//	tests: taxaView.note, taxaView.paragraphOf
+//	behaviour: entering a taxon says its What it is paragraph, and the top says the view
+//	added: 2026-12-09
 func TestTaxaSaysWhatATaxonIs(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa\ncd vertebrates/mammals/whales\n")
 	wants(t, out, "# The taxa: the animals and plants",
 		"# The whale maker. It holds orca.\n")
 }
 
-// TestTaxaListsTaxaAndConstructors lists the top, a taxon with no Go, and
-// the taxon that owns a constructor. Folders that are no taxa are absent.
+// TestTaxaListsTaxaAndConstructors
+//
+//	tests: taxaView.list, taxaView.taxaIn
+//	behaviour: the view lists taxa and the constructors a taxon owns, and no other folders
+//	added: 2026-12-09
 func TestTaxaListsTaxaAndConstructors(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), strings.Join([]string{"taxa", "ls",
 		"cd vertebrates", "ls", "cd mammals/whales", "ls", "cd /taxa/plants 2>&1",
@@ -216,8 +278,12 @@ func TestTaxaListsTaxaAndConstructors(t *testing.T) {
 	}
 }
 
-// TestTaxaRefusesWhatIsNotATaxon: cd into a folder of the checkout that is
-// no taxon, and into a name nothing has, fails inside the view.
+// TestTaxaRefusesWhatIsNotATaxon
+//
+//	tests: taxaView.list, taxaView.folderOf
+//	behaviour: cd into a folder that is no taxon, or a name nothing has, fails in the view
+//	added: 2026-12-09
+//	anti-test of: TestTaxaListsTaxaAndConstructors
 func TestTaxaRefusesWhatIsNotATaxon(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa\ncd geometry 2>&1\ncd nowhere 2>&1\n"+
 		"ls nowhere 2>&1\n")
@@ -228,8 +294,11 @@ func TestTaxaRefusesWhatIsNotATaxon(t *testing.T) {
 	}
 }
 
-// TestTaxaLongShowsParameters asks the real set reader's declarations what
-// an orca takes, the orca being owned by the fixture's whale package.
+// TestTaxaLongShowsParameters
+//
+//	tests: shell.viewLong, taxaView.detail
+//	behaviour: ls -l in a taxon shows each parameter an owned constructor takes
+//	added: 2026-12-09
 func TestTaxaLongShowsParameters(t *testing.T) {
 	out := inFixture(t, taxaFixture(t),
 		"taxa\ncd vertebrates/mammals/whales\nls -l\n")
@@ -238,7 +307,12 @@ func TestTaxaLongShowsParameters(t *testing.T) {
 		"-100000..100000")
 }
 
-// TestTaxaPlainListHasNoParameters: ls without -l lists names alone.
+// TestTaxaPlainListHasNoParameters
+//
+//	tests: shell.viewList
+//	behaviour: ls without -l lists names alone, with no parameters
+//	added: 2026-12-09
+//	anti-test of: TestTaxaLongShowsParameters
 func TestTaxaPlainListHasNoParameters(t *testing.T) {
 	out := inFixture(t, taxaFixture(t),
 		"taxa\ncd vertebrates/mammals/whales\nls\n")
@@ -248,20 +322,27 @@ func TestTaxaPlainListHasNoParameters(t *testing.T) {
 	}
 }
 
-// TestTaxaHelp says the taxon's one sentence and the parameters.
+// TestTaxaHelp
+//
+//	tests: taxaView.help, firstSentence
+//	behaviour: help says the taxon's first sentence, the usage and each parameter
+//	added: 2026-12-09
 func TestTaxaHelp(t *testing.T) {
 	out := inFixture(t, taxaFixture(t),
 		"taxa\ncd vertebrates/mammals/whales\n./orca --help\n")
 	wants(t, out, "orca: The whale maker.\n", "usage: ./orca", "--seed",
 		"--pose", "range 0..5000")
-	if strings.Contains(out, "It holds orca") && strings.Count(out,
-		"It holds orca") > 1 {
+	_, help, _ := strings.Cut(out, "./orca --help")
+	if strings.Contains(help, "It holds orca") {
 		t.Errorf("help said more than the first sentence:\n%s", out)
 	}
 }
 
-// TestTaxaRealOrca: the whale package lists its species as a constructor,
-// and it helps and what-ifs in the real tree.
+// TestTaxaRealOrca
+//
+//	tests: newTaxaView, taxaView.constructor
+//	behaviour: the real whale package lists its species as a constructor that helps and runs
+//	added: 2026-12-09
 func TestTaxaRealOrca(t *testing.T) {
 	out := session(t, realRoot(t), "taxa\ncd vertebrates/mammals/whales\nls\n"+
 		"./orca --help\n./orca --seed 3\n")
@@ -272,8 +353,12 @@ func TestTaxaRealOrca(t *testing.T) {
 // primate is a kind the real manufactory says the primates package owns.
 const primate = "adult-chest-dark-high-chroma"
 
-// TestTaxaRealTree lists a real taxon whose kinds the manufactory names by
-// their owner, and says what one takes: its seed alone.
+// TestTaxaRealTree
+//
+//	tests: newTaxaView, taxaView.constructor
+//	behaviour: a real kind of the primates package takes its seed alone, no animal options
+//	added: 2026-12-09
+//	anti-test of: TestTaxaRealOrca
 func TestTaxaRealTree(t *testing.T) {
 	out := session(t, realRoot(t), "taxa\ncd vertebrates/mammals/primates\n"+
 		"ls\nls -l "+primate+"\n./"+primate+" --help\n")
@@ -303,8 +388,11 @@ func runOrca(t *testing.T, args string) (string, string, string) {
 	return read("out"), read("err"), strings.TrimSpace(read("status"))
 }
 
-// TestTaxaWhatIfIsASetTheReaderAccepts: the stanza a run writes is read
-// back by the set reader, and the sketch follows it as comments.
+// TestTaxaWhatIfIsASetTheReaderAccepts
+//
+//	tests: whatIf, taxaView.run
+//	behaviour: a run writes a stanza the set reader accepts, then a sketch as comments
+//	added: 2026-12-09
 func TestTaxaWhatIfIsASetTheReaderAccepts(t *testing.T) {
 	stdout, stderr, status := runOrca(t, "--seed 3 --pose swim")
 	if status != "status 0" || stderr != "" {
@@ -317,8 +405,11 @@ func TestTaxaWhatIfIsASetTheReaderAccepts(t *testing.T) {
 		"# makes, from seed 3\n# part count bounds material\n")
 }
 
-// TestTaxaWhatIfIsDeterministic: the same seed gives the same bytes, and
-// another seed is another run.
+// TestTaxaWhatIfIsDeterministic
+//
+//	tests: whatIf
+//	behaviour: the same seed gives the same bytes and another seed gives other bytes
+//	added: 2026-12-09
 func TestTaxaWhatIfIsDeterministic(t *testing.T) {
 	first, _, _ := runOrca(t, "--seed 3")
 	second, _, _ := runOrca(t, "--seed 3")
@@ -331,9 +422,12 @@ func TestTaxaWhatIfIsDeterministic(t *testing.T) {
 	}
 }
 
-// TestTaxaWhatIfRefusesAsTheReaderDoes: an unknown parameter, and a value
-// out of range, are refused in the reader's own words, with a failing
-// status and nothing on stdout.
+// TestTaxaWhatIfRefusesAsTheReaderDoes
+//
+//	tests: whatIf
+//	behaviour: an unknown parameter or a value out of range is refused in the reader's words
+//	added: 2026-12-09
+//	anti-test of: TestTaxaWhatIfIsASetTheReaderAccepts
 func TestTaxaWhatIfRefusesAsTheReaderDoes(t *testing.T) {
 	for _, bad := range []struct {
 		args   string
@@ -359,9 +453,11 @@ func TestTaxaWhatIfRefusesAsTheReaderDoes(t *testing.T) {
 	}
 }
 
-// TestTaxaOneShotIsASetTheReaderAccepts: taxa NAME with arguments, from
-// outside the view, writes only a set to stdout, finds the constructor in
-// its taxon, and leaves the shell where it was.
+// TestTaxaOneShotIsASetTheReaderAccepts
+//
+//	tests: shell.taxaOnce, shell.viewOnce
+//	behaviour: taxa NAME with arguments writes only a set, and the shell stays where it was
+//	added: 2026-12-09
 func TestTaxaOneShotIsASetTheReaderAccepts(t *testing.T) {
 	dir := t.TempDir()
 	stdout := filepath.Join(dir, "out")
@@ -378,12 +474,16 @@ func TestTaxaOneShotIsASetTheReaderAccepts(t *testing.T) {
 	wants(t, out, "slash (slayer rc-v0.1.10) > pwd\n")
 }
 
-// TestTaxaOneShotRefusals: an unknown name is refused, and so is a name in
-// two taxa, with the matches listed by their taxon paths. Nothing reaches
-// stdout.
+// TestTaxaOneShotRefusals
+//
+//	tests: shell.taxaOnce, shell.viewOnce
+//	behaviour: an unknown name and a name in two taxa are refused, with nothing on stdout
+//	added: 2026-12-09
+//	anti-test of: TestTaxaOneShotIsASetTheReaderAccepts
 func TestTaxaOneShotRefusals(t *testing.T) {
 	root := taxaFixture(t)
-	shown := taxaViewOf(root, []string{"orca", "fir", "stray"}, fixtureOwner)
+	shown := taxaViewOf(root, []string{"orca", "fir", "stray"}, fixtureOwner,
+		fixtureLookup(t, root))
 	shown.owned[coniferFolder] = append(shown.owned[coniferFolder], "orca")
 	out := inView(t, root, shown, "taxa nothing --seed 1 2>&1\n"+
 		"taxa orca --seed 1 2>&1\ntaxa orca --seed 1 2>/dev/null\n")
@@ -395,7 +495,12 @@ func TestTaxaOneShotRefusals(t *testing.T) {
 	}
 }
 
-// TestTaxaWhatIfAsksForAValue: a flag with no value is refused by slash.
+// TestTaxaWhatIfAsksForAValue
+//
+//	tests: parseArguments
+//	behaviour: a flag with no value is refused by slash with a failing status
+//	added: 2026-12-09
+//	anti-test of: TestParseArguments
 func TestTaxaWhatIfAsksForAValue(t *testing.T) {
 	_, stderr, status := runOrca(t, "--seed")
 	wants(t, stderr, "--seed needs a value")
@@ -404,8 +509,11 @@ func TestTaxaWhatIfAsksForAValue(t *testing.T) {
 	}
 }
 
-// TestTaxaWorksInASubstitution: a constructor's output is text a command
-// substitution holds, and ls output is the same in a pipe.
+// TestTaxaWorksInASubstitution
+//
+//	tests: shell.viewRun, shell.viewList
+//	behaviour: a constructor's output fills a command substitution and ls works in a pipe
+//	added: 2026-12-09
 func TestTaxaWorksInASubstitution(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa\ncd vertebrates/mammals/whales\n"+
 		"first=$(./orca --help | head -n 1)\necho \"got: $first\"\n"+
@@ -413,8 +521,11 @@ func TestTaxaWorksInASubstitution(t *testing.T) {
 	wants(t, out, "got: orca: The whale maker.\n", "\n1\n")
 }
 
-// TestTaxaHasNoColourInAPipe: a coloured theme styles nothing when the
-// shell's streams are not terminals, in the view as anywhere.
+// TestTaxaHasNoColourInAPipe
+//
+//	tests: shell.painterFor, shell.viewList
+//	behaviour: a coloured theme styles nothing in the view when streams are not terminals
+//	added: 2026-12-09
 func TestTaxaHasNoColourInAPipe(t *testing.T) {
 	t.Chdir(realRoot(t))
 	var out, errs bytes.Buffer
@@ -431,27 +542,49 @@ func TestTaxaHasNoColourInAPipe(t *testing.T) {
 	}
 }
 
-// TestTaxaNeverReadsAboveTheRoot: the tree is found from the root, so a
-// shell started in the root of a fixture shows the fixture's taxa whatever
-// the process's working directory is.
+// TestTaxaNeverReadsAboveTheRoot
+//
+//	tests: taxaView.resolveDir, manufactoryLookup.where
+//	behaviour: the view finds its tree through the lookup, beside the checkout, whatever the working directory
+//	added: 2026-12-09
 func TestTaxaNeverReadsAboveTheRoot(t *testing.T) {
-	root := taxaFixture(t)
+	// The manufactory is beside the checkout, not in it, so a view that
+	// read root/manufactory directly would find nothing and fail here.
+	root, beside := t.TempDir(), t.TempDir()
+	put(t, root, "go.mod", "module "+moduleName+"\n")
+	put(t, beside, strings.TrimPrefix(whaleFolder, manufactoryPrefix)+
+		"/whales.go", "package whales\n")
 	t.Chdir(t.TempDir())
-	out := inFixture(t, root, "taxa\nls\n")
-	wants(t, out, "conifers/\nvertebrates/\n")
+	tools := fixtureTools(t, beside)
+	out := inView(t, root, taxaViewOf(root, []string{"orca"}, fixtureOwner,
+		newManufactoryLookup(root, &tools)), "taxa\nls\n")
+	wants(t, out, "vertebrates/\n")
 }
 
-// TestTaxaViewIsReadOnly: the view as a file system refuses every write,
-// and says there is nothing above its top.
+// TestTaxaViewIsReadOnly
+//
+//	tests: viewFS.OpenFile, viewFS.Remove, viewFS.Stat
+//	behaviour: the view as a file system refuses every write and has nothing above its top
+//	added: 2026-12-09
 func TestTaxaViewIsReadOnly(t *testing.T) {
 	root := taxaFixture(t)
-	fsys := viewFS{shown: taxaViewOf(root, []string{"orca"}, fixtureOwner)}
+	fsys := viewFS{shown: taxaViewOf(root, []string{"orca"}, fixtureOwner,
+		fixtureLookup(t, root))}
 	if _, err := fsys.OpenFile("/taxa/x", os.O_CREATE, 0o644); !errors.Is(err,
 		fs.ErrPermission) {
 		t.Errorf("OpenFile gave %v", err)
 	}
 	if err := fsys.Remove("/taxa/vertebrates"); !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("Remove gave %v", err)
+	}
+	refusals := []error{fsys.Chtimes("/taxa/x", time.Time{}, time.Time{}),
+		fsys.Chmod("/taxa/x", 0o644), fsys.Mkdir("/taxa/x", 0o755),
+		fsys.Rename("/taxa/x", "/taxa/y"), fsys.Link("/taxa/x", "/taxa/y"),
+		fsys.Symlink("/taxa/x", "/taxa/y")}
+	for place, err := range refusals {
+		if !errors.Is(err, fs.ErrPermission) {
+			t.Errorf("write %d gave %v", place, err)
+		}
 	}
 	if _, err := fsys.Stat("/etc"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Stat of /etc gave %v", err)
@@ -462,8 +595,11 @@ func TestTaxaViewIsReadOnly(t *testing.T) {
 	}
 }
 
-// TestParseArguments reads both spellings of an option, and refuses a bare
-// word.
+// TestParseArguments
+//
+//	tests: parseArguments
+//	behaviour: both spellings of an option are read, the seed apart, and a bare word is refused
+//	added: 2026-12-09
 func TestParseArguments(t *testing.T) {
 	seed, options, err := parseArguments([]string{"--seed=7", "--pose",
 		"swim", "--count=2"})
@@ -476,6 +612,11 @@ func TestParseArguments(t *testing.T) {
 	}
 }
 
+// TestTaxaSearchPathsOpenFromOutsideTheBrowser
+//
+//	tests: shell.taxaOnce, taxaView.paths
+//	behaviour: taxa search finds a path that taxa PATH then opens from outside the view
+//	added: 2026-12-09
 func TestTaxaSearchPathsOpenFromOutsideTheBrowser(t *testing.T) {
 	out := inFixture(t, taxaFixture(t), "taxa search WHALES\ntaxa taxa/vertebrates/mammals/whales/orca --help\npwd\n")
 	wants(t, out, "\ntaxa/vertebrates/mammals/whales/orca\n", "orca: The whale maker.",

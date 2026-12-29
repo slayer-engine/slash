@@ -13,6 +13,11 @@ import (
 	"github.com/slayer-engine/slayer/sets"
 )
 
+// TestCPUWorkerPreferenceReachesDirectAndAutomaticJobRequests
+//
+//	tests: renderCPUEnvironment, renderCPUWorkers
+//	behaviour: the worker preference reaches preview and final requests, with the flag ahead of it
+//	added: 2026-12-09
 func TestCPUWorkerPreferenceReachesDirectAndAutomaticJobRequests(t *testing.T) {
 	root, queue, renders := smallCheckout(t), t.TempDir(), t.TempDir()
 	put(t, root, "bin/slayer", "")
@@ -65,6 +70,12 @@ func TestCPUWorkerPreferenceReachesDirectAndAutomaticJobRequests(t *testing.T) {
 	}
 }
 
+// TestCPUWorkerPreferenceRespectsAzazelDefaultAndGPUIsolation
+//
+//	tests: renderCPUEnvironment
+//	behaviour: with no preference Azazel's default stands, GPU lanes are untouched and bad counts fail
+//	added: 2026-12-09
+//	anti-test of: TestCPUWorkerPreferenceReachesDirectAndAutomaticJobRequests
 func TestCPUWorkerPreferenceRespectsAzazelDefaultAndGPUIsolation(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("SLAYER_CONFIG", filepath.Join(root, "config"))

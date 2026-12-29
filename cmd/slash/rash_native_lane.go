@@ -36,11 +36,21 @@ func (inside *shell) nativeAsk(notices io.Writer) nativeRequestCall {
 	if inside.nativeModelCall != nil {
 		return inside.nativeModelCall
 	}
-	return func(ctx context.Context, target rashTarget, instruction string, prompt any) (string, error) {
-		return inNativeGPULane(ctx, notices, func(held context.Context) (string, error) {
-			return askNativeModel(held, target, instruction, prompt)
-		})
-	}
+	return laneAsker{notices: notices}.Ask
+}
+
+// laneAsker is the nativeAsker that asks the model inside Game's GPU lane.
+type laneAsker struct {
+	notices io.Writer
+}
+
+var _ nativeAsker = laneAsker{}
+
+// Ask sends the prompt to the target model while the lane is held.
+func (asker laneAsker) Ask(ctx context.Context, target rashTarget, instruction string, prompt any) (string, error) {
+	return inNativeGPULane(ctx, asker.notices, func(held context.Context) (string, error) {
+		return askNativeModel(held, target, instruction, prompt)
+	})
 }
 
 // gameNativeModeller lets local camera callers use the same release policy
@@ -62,7 +72,7 @@ func (m gameNativeModeller) Complete(ctx context.Context, instruction, request s
 // inNativeGPULane obtains a Game lane for one native GPU operation.
 func inNativeGPULane(ctx context.Context, notices io.Writer,
 	call func(context.Context) (string, error)) (string, error) {
-	exe, err := os.Executable()
+	exe, err := nativeHost.Executable()
 	if err != nil {
 		return "", fmt.Errorf("locate Slash for the native GPU lane: %w", err)
 	}
@@ -80,12 +90,12 @@ func nativeWhileHeld(ctx context.Context, lease *exec.Cmd,
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	workerIn, parentOut, err := os.Pipe()
+	workerIn, parentOut, err := nativeHost.Pipe()
 	if err != nil {
 		return "", err
 	}
 	defer parentOut.Close()
-	parentIn, workerOut, err := os.Pipe()
+	parentIn, workerOut, err := nativeHost.Pipe()
 	if err != nil {
 		_ = workerIn.Close()
 		return "", err

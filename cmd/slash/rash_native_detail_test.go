@@ -67,6 +67,11 @@ func nativeDetailFixture(t *testing.T) (string, string, []byte) {
 	return scene, book, authored
 }
 
+// TestNativeDetailArtistProposalRetainsSidecarAndUndoes
+//
+//	tests: rashLoop.nativeDetailCommand, rashLoop.proposeNativeDetail, editNativeDetail
+//	behaviour: a detail request proposes one checked change, keeps the sidecar, and undoes exactly
+//	added: 2026-12-09
 func TestNativeDetailArtistProposalRetainsSidecarAndUndoes(t *testing.T) {
 	source, book, originalBook := nativeDetailFixture(t)
 	noSettings(t)
@@ -109,6 +114,11 @@ func TestNativeDetailArtistProposalRetainsSidecarAndUndoes(t *testing.T) {
 	}
 }
 
+// TestNativeDetailUsesSelectedCameraAndBindsPluralFamilies
+//
+//	tests: parseNativeDetail, editNativeDetail, detailSubjects, selectDetailSubjects
+//	behaviour: plural and spatial subjects are chosen from the selected camera and their detail changes
+//	added: 2026-12-09
 func TestNativeDetailUsesSelectedCameraAndBindsPluralFamilies(t *testing.T) {
 	source, _, _ := nativeDetailFixture(t)
 	edit := func(raw []byte, words string, want ...string) {
@@ -142,7 +152,15 @@ func TestNativeDetailUsesSelectedCameraAndBindsPluralFamilies(t *testing.T) {
 	edit(reversed, "use clumps for the background conifers", "cabin-spruce")
 }
 
+// TestNativeDetailRejectsAmbiguityAndUnsupportedTargets
+//
+//	tests: parseNativeDetail, editNativeDetail
+//	behaviour: ambiguous, unknown and unsupported detail targets and levels are refused with a reason
+//	added: 2026-12-09
+//	anti-test of: TestNativeDetailArtistProposalRetainsSidecarAndUndoes
 func TestNativeDetailRejectsAmbiguityAndUnsupportedTargets(t *testing.T) {
+	// A broken implementation that edits the first match of any request
+	// passes the proposal test and fails here.
 	source, _, _ := nativeDetailFixture(t)
 	before, err := setdoc.NewDocument(source, []byte(detailFixture))
 	if err != nil {

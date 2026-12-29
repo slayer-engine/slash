@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"io"
 	"os"
@@ -33,16 +34,66 @@ const (
 	readBufferSize = 512
 )
 
+// runHelper is slash run with the arguments the environment names, as the
+// child of a terminal test. It says whether it ran, and how it ended; it
+// runs nothing when the environment names nothing.
+func runHelper(out, errs io.Writer) (bool, int) {
+	args, asked := os.LookupEnv(helperVariable)
+	if !asked {
+		return false, 0
+	}
+	return true, tool().Run(strings.Fields(args), out, errs)
+}
+
+// TestHelperProcess
+//
+//	tests: tool
+//	behaviour: as the child of a terminal test it runs slash with the named arguments and ends well
+//	added: 2026-12-09
+//
 // TestHelperProcess is slash itself, run by the tests that need a real
 // terminal. Run by itself it does nothing.
 func TestHelperProcess(t *testing.T) {
-	args, asked := os.LookupEnv(helperVariable)
-	if !asked {
-		t.Skip("run only as the child of a terminal test")
-	}
-	if status := tool().Run(strings.Fields(args), os.Stdout,
-		os.Stderr); status != 0 {
+	if ran, status := runHelper(os.Stdout, os.Stderr); ran && status != 0 {
 		t.Fatalf("slash exited %d", status)
+	}
+}
+
+// TestHelperProcessFailsForAVerbSlashDoesNotHave
+//
+//	tests: tool
+//	behaviour: the same helper, named a verb slash lacks, runs slash and the child ends badly
+//	added: 2026-12-11
+//	anti-test of: TestHelperProcess
+func TestHelperProcessFailsForAVerbSlashDoesNotHave(t *testing.T) {
+	// A helper that ended well whatever slash said passes the positive,
+	// whose arguments are good, and fails here.
+	t.Setenv(helperVariable, "no-such-verb")
+	var out, errs bytes.Buffer
+	if ran, status := runHelper(&out, &errs); !ran || status == 0 {
+		t.Errorf("ran %v, status %d, out %q, errors %q", ran, status,
+			out.String(), errs.String())
+	}
+}
+
+// TestProcessHandsAGoodStatusToTheExitFunction
+//
+//	tests: main
+//	behaviour: a run the tool accepts hands status zero to the exit function exactly once
+//	added: 2026-12-11
+//	anti-test of: TestProcessHandsTheToolStatusToTheExitFunction
+func TestProcessHandsAGoodStatusToTheExitFunction(t *testing.T) {
+	t.Chdir(smallCheckout(t))
+	savedArgs, savedExit := os.Args, exitProcess
+	t.Cleanup(func() {
+		os.Args, exitProcess = savedArgs, savedExit
+	})
+	os.Args = []string{"slash", "shell", "--dry-run"}
+	calls, status := 0, -1
+	exitProcess = func(code int) { calls, status = calls+1, code }
+	main()
+	if calls != 1 || status != 0 {
+		t.Errorf("exit requested %d times with status %d", calls, status)
 	}
 }
 

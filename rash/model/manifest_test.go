@@ -83,7 +83,7 @@ func goodSource(t *testing.T) []byte {
 }
 
 // manifestOf reads source as a manifest or stops the test.
-func manifestOf(t *testing.T, source []byte) *model.Manifest {
+func manifestOf(t stopper, source []byte) *model.Manifest {
 	t.Helper()
 	manifest, err := model.NewManifest(manifestPath, source)
 	if err != nil {
@@ -143,35 +143,27 @@ func pinnedManifest(t *testing.T, adapter, readout string) *model.Manifest {
 		readoutFile, digest(bytesOf(readout))))
 }
 
-// stream is an opened file that holds content and notes its closing.
-type stream struct {
-	reader   io.Reader
-	closeErr error
-	closed   int
-}
-
-// Read reads from the content.
-func (held *stream) Read(buffer []byte) (int, error) {
-	return held.reader.Read(buffer)
-}
-
-// Close notes that the stream was closed and gives its fixed result.
-func (held *stream) Close() error {
-	held.closed++
-	return held.closeErr
+// streamFrom is a generated io.ReadCloser that reads from source. Each
+// close adds one to closes, when closes is not nil, and gives closeErr.
+func streamFrom(
+	t *testing.T, source io.Reader, closeErr error, closes *int,
+) *modelmocks.MockReadCloser {
+	t.Helper()
+	held := modelmocks.NewMockReadCloser(gomock.NewController(t))
+	held.EXPECT().Read(gomock.Any()).DoAndReturn(source.Read).AnyTimes()
+	held.EXPECT().Close().DoAndReturn(func() error {
+		if closes != nil {
+			*closes++
+		}
+		return closeErr
+	}).AnyTimes()
+	return held
 }
 
 // streamOf is a stream that reads content and closes cleanly.
-func streamOf(content string) *stream {
-	return &stream{reader: strings.NewReader(content)}
-}
-
-// shelf is an Opener over bytes held in memory, by file name.
-type shelf map[string][]byte
-
-// Open opens the bytes held under name.
-func (held shelf) Open(name string) (io.ReadCloser, error) {
-	return io.NopCloser(bytes.NewReader(held[name])), nil
+func streamOf(t *testing.T, content string) *modelmocks.MockReadCloser {
+	t.Helper()
+	return streamFrom(t, strings.NewReader(content), nil, nil)
 }
 
 // openerOf is a mock Opener that fails the test on any call it was not
@@ -313,7 +305,11 @@ func wantRefusedManifest(
 	}
 }
 
-// TestNewManifestRefusesEachFault checks each listed fault is refused.
+// TestNewManifestRefusesEachFault
+//
+//	tests: NewManifest
+//	behaviour: each listed fault in a manifest makes it refused
+//	added: 2026-12-09
 func TestNewManifestRefusesEachFault(t *testing.T) {
 	for _, flaw := range manifestFaults() {
 		t.Run(flaw.name, func(t *testing.T) {
@@ -324,8 +320,12 @@ func TestNewManifestRefusesEachFault(t *testing.T) {
 	}
 }
 
-// TestNewManifestAcceptsEachFaultMended is the anti-test: the one place
-// each fault changed is written well and the manifest is accepted.
+// TestNewManifestAcceptsEachFaultMended
+//
+//	tests: NewManifest
+//	behaviour: the same place written well makes each manifest accepted
+//	added: 2026-12-09
+//	anti-test of: TestNewManifestRefusesEachFault
 func TestNewManifestAcceptsEachFaultMended(t *testing.T) {
 	for _, flaw := range manifestFaults() {
 		t.Run(flaw.name, func(t *testing.T) {
@@ -350,8 +350,11 @@ func notManifests(t *testing.T) map[string]string {
 	}
 }
 
-// TestNewManifestRefusesWhatIsNotAManifest checks text of the wrong
-// shape is refused.
+// TestNewManifestRefusesWhatIsNotAManifest
+//
+//	tests: NewManifest
+//	behaviour: text of the wrong shape, or in two sections, is refused
+//	added: 2026-12-09
 func TestNewManifestRefusesWhatIsNotAManifest(t *testing.T) {
 	for name, source := range notManifests(t) {
 		t.Run(name, func(t *testing.T) {
@@ -361,8 +364,25 @@ func TestNewManifestRefusesWhatIsNotAManifest(t *testing.T) {
 	}
 }
 
-// TestNewManifestReadsTheDocumentedShape checks each thing the manifest
-// in testdata says comes back.
+// TestNewManifestAcceptsOnlyTheRequiredKeys
+//
+//	tests: NewManifest, Manifest.Name, Manifest.Qualified
+//	behaviour: a manifest of only its required keys is read and unqualified
+//	added: 2026-12-11
+//	anti-test of: TestNewManifestRefusesWhatIsNotAManifest
+func TestNewManifestAcceptsOnlyTheRequiredKeys(t *testing.T) {
+	manifest := manifestOf(t, pinnedSource(""))
+	if manifest.Name() != checkpointOne || manifest.Qualified() {
+		t.Fatalf("name = %q, qualified = %v, want %q and false",
+			manifest.Name(), manifest.Qualified(), checkpointOne)
+	}
+}
+
+// TestNewManifestReadsTheDocumentedShape
+//
+//	tests: NewManifest, Manifest.Name, Manifest.Contract, Manifest.Version
+//	behaviour: each thing the manifest in testdata says comes back
+//	added: 2026-12-09
 func TestNewManifestReadsTheDocumentedShape(t *testing.T) {
 	source := goodSource(t)
 	manifest := manifestOf(t, source)
@@ -381,8 +401,12 @@ func TestNewManifestReadsTheDocumentedShape(t *testing.T) {
 	}
 }
 
-// TestNewManifestWithoutAGateIsUnqualified is the anti-test of the
-// gate: the same manifest with its gate line removed names none.
+// TestNewManifestWithoutAGateIsUnqualified
+//
+//	tests: NewManifest, Manifest.Gate, Manifest.Qualified
+//	behaviour: the same manifest with its gate line removed names no gate
+//	added: 2026-12-09
+//	anti-test of: TestNewManifestReadsTheDocumentedShape
 func TestNewManifestWithoutAGateIsUnqualified(t *testing.T) {
 	manifest := manifestOf(t, mutated(t, gateLine, ""))
 	if manifest.Gate() != "" || manifest.Qualified() {
@@ -391,31 +415,88 @@ func TestNewManifestWithoutAGateIsUnqualified(t *testing.T) {
 	}
 }
 
-// TestNewManifestAcceptsUpperCaseDigits checks a digest written in
-// capitals is a digest.
+// TestNewManifestAcceptsUpperCaseDigits
+//
+//	tests: NewManifest
+//	behaviour: a digest written in capitals is a digest
+//	added: 2026-12-09
 func TestNewManifestAcceptsUpperCaseDigits(t *testing.T) {
 	upper := "    sha256: " + strings.ToUpper(adapterPin) + "\n"
 	manifestOf(t, mutated(t, adapterDigestLine, upper))
 }
 
-// TestHashFollowsTheSourceBytes checks one extra comment, which changes
-// nothing a manifest says, changes its hash, and the same bytes do not.
-func TestHashFollowsTheSourceBytes(t *testing.T) {
-	good := goodSource(t)
-	first := manifestOf(t, append(slices.Clone(good), bytesOf("# a\n")...))
-	again := manifestOf(t, append(slices.Clone(good), bytesOf("# a\n")...))
-	second := manifestOf(t, append(slices.Clone(good), bytesOf("# b\n")...))
+// TestNewManifestRefusesALetterBeyondF
+//
+//	tests: NewManifest
+//	behaviour: a digest with a letter past f in it is refused
+//	added: 2026-12-11
+//	anti-test of: TestNewManifestAcceptsUpperCaseDigits
+func TestNewManifestRefusesALetterBeyondF(t *testing.T) {
+	beyond := "    sha256: " + strings.ToUpper(adapterPin[1:]) + "G\n"
+	source := mutated(t, adapterDigestLine, beyond)
+	manifest, err := model.NewManifest(manifestPath, source)
+	wantRefusedManifest(t, manifest, err)
+}
+
+// withComment is the manifest in testdata with comment tacked on.
+func withComment(t *testing.T, comment string) *model.Manifest {
+	t.Helper()
+	source := append(slices.Clone(goodSource(t)), bytesOf(comment)...)
+	return manifestOf(t, source)
+}
+
+// TestHashIsTheSameForTheSameBytes
+//
+//	tests: NewManifest, Manifest.Hash
+//	behaviour: two manifests made from the same bytes have the one hash
+//	added: 2026-12-09
+func TestHashIsTheSameForTheSameBytes(t *testing.T) {
+	first, again := withComment(t, "# a\n"), withComment(t, "# a\n")
 	if first.Hash() != again.Hash() {
 		t.Fatalf("the same bytes gave %s and %s", first.Hash(), again.Hash())
 	}
+}
+
+// TestHashDiffersForDifferentBytes
+//
+//	tests: NewManifest, Manifest.Hash
+//	behaviour: a comment that changes no key still changes the hash
+//	added: 2026-12-09
+//	anti-test of: TestHashIsTheSameForTheSameBytes
+func TestHashDiffersForDifferentBytes(t *testing.T) {
+	first, second := withComment(t, "# a\n"), withComment(t, "# b\n")
 	if first.Hash() == second.Hash() {
 		t.Fatalf("different bytes gave the one hash %s", first.Hash())
 	}
 }
 
-// TestHashIsOfTheSourceExactly is the property: for any comment tacked
-// on, the hash is the SHA-256 of all the bytes, so it differs exactly when
-// the bytes do.
+// TestHashIgnoresTheFileName
+//
+//	tests: NewManifest, Manifest.Hash
+//	behaviour: the hash is of the bytes alone, whatever the file is called
+//	added: 2026-12-11
+//	anti-test of: TestHashIsOfTheSourceExactly
+func TestHashIgnoresTheFileName(t *testing.T) {
+	source := goodSource(t)
+	one, err := model.NewManifest("one.yaml", source)
+	if err != nil {
+		t.Fatalf("NewManifest: %v", err)
+	}
+	other, err := model.NewManifest("other.yaml", source)
+	if err != nil {
+		t.Fatalf("NewManifest: %v", err)
+	}
+	if one.Hash() != other.Hash() || one.Hash() != digest(source) {
+		t.Fatalf("hashes %s and %s, want both %s", one.Hash(), other.Hash(),
+			digest(source))
+	}
+}
+
+// TestHashIsOfTheSourceExactly
+//
+//	tests: NewManifest, Manifest.Hash
+//	behaviour: for any comment added the hash is the SHA-256 of all the bytes
+//	added: 2026-12-09
 func TestHashIsOfTheSourceExactly(t *testing.T) {
 	good := goodSource(t)
 	rapid.Check(t, func(test *rapid.T) {
@@ -424,7 +505,8 @@ func TestHashIsOfTheSourceExactly(t *testing.T) {
 		second := "# " + letters.Draw(test, "second") + "\n"
 		one := append(slices.Clone(good), bytesOf(first)...)
 		other := append(slices.Clone(good), bytesOf(second)...)
-		got, want := manifestOf(t, one).Hash(), manifestOf(t, other).Hash()
+		got := manifestOf(test, one).Hash()
+		want := manifestOf(test, other).Hash()
 		if got != digest(one) || (got == want) != (first == second) {
 			test.Fatalf("hashes %s, %s for comments %q, %q", got, want, first,
 				second)
@@ -432,8 +514,11 @@ func TestHashIsOfTheSourceExactly(t *testing.T) {
 	})
 }
 
-// TestNewFilesOpensWhatIsOnDisk checks the Opener of the disk reads a
-// real file.
+// TestNewFilesOpensWhatIsOnDisk
+//
+//	tests: NewFiles
+//	behaviour: the opener of the disk reads a real file
+//	added: 2026-12-09
 func TestNewFilesOpensWhatIsOnDisk(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "weights.bin")
 	if err := os.WriteFile(path, bytesOf("on disk"), privateMode); err != nil {
@@ -449,8 +534,12 @@ func TestNewFilesOpensWhatIsOnDisk(t *testing.T) {
 	}
 }
 
-// TestNewFilesRefusesAFileThatIsNotThere is the anti-test: the same
-// folder with no file written.
+// TestNewFilesRefusesAFileThatIsNotThere
+//
+//	tests: NewFiles
+//	behaviour: the same folder with no file written gives an error
+//	added: 2026-12-09
+//	anti-test of: TestNewFilesOpensWhatIsOnDisk
 func TestNewFilesRefusesAFileThatIsNotThere(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "weights.bin")
 	opened, err := model.NewFiles().Open(path)
@@ -471,7 +560,11 @@ func onDisk(t *testing.T, content string) (*model.Manifest, string) {
 	return manifestOf(t, source), path
 }
 
-// TestVerifyPassesAFileOnDisk checks the pin against a real file.
+// TestVerifyPassesAFileOnDisk
+//
+//	tests: NewFiles, Manifest.Verify
+//	behaviour: a real file that hashes to its pin passes
+//	added: 2026-12-09
 func TestVerifyPassesAFileOnDisk(t *testing.T) {
 	manifest, _ := onDisk(t, "on disk")
 	if err := manifest.Verify(model.NewFiles()); err != nil {
@@ -479,8 +572,12 @@ func TestVerifyPassesAFileOnDisk(t *testing.T) {
 	}
 }
 
-// TestVerifyRefusesAChangedFileOnDisk is the anti-test: one byte of the
-// real file differs.
+// TestVerifyRefusesAChangedFileOnDisk
+//
+//	tests: NewFiles, Manifest.Verify
+//	behaviour: a real file with one byte changed is refused, and named
+//	added: 2026-12-09
+//	anti-test of: TestVerifyPassesAFileOnDisk
 func TestVerifyRefusesAChangedFileOnDisk(t *testing.T) {
 	manifest, path := onDisk(t, "on disc")
 	err := manifest.Verify(model.NewFiles())
@@ -489,27 +586,53 @@ func TestVerifyRefusesAChangedFileOnDisk(t *testing.T) {
 	}
 }
 
-// TestVerifyPassesWhenEveryFileHashesToItsPin checks both files are
-// opened in file order, read and closed.
+// TestVerifyPassesWhenEveryFileHashesToItsPin
+//
+//	tests: Manifest.Verify
+//	behaviour: both files, opened in file order, hash to their pins and pass
+//	added: 2026-12-09
 func TestVerifyPassesWhenEveryFileHashesToItsPin(t *testing.T) {
 	opener := openerOf(t)
-	adapter, readout := streamOf(adapterContent), streamOf(readoutContent)
+	expectBoth(opener, streamOf(t, adapterContent),
+		streamOf(t, readoutContent))
+	manifest := pinnedManifest(t, adapterContent, readoutContent)
+	if err := manifest.Verify(opener); err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+}
+
+// TestVerifyClosesEachFileItOpened
+//
+//	tests: Manifest.Verify
+//	behaviour: each file that was opened is closed once, and none twice
+//	added: 2026-12-11
+func TestVerifyClosesEachFileItOpened(t *testing.T) {
+	opener := openerOf(t)
+	var adapterCloses, readoutCloses int
+	adapter := streamFrom(t, strings.NewReader(adapterContent), nil,
+		&adapterCloses)
+	readout := streamFrom(t, strings.NewReader(readoutContent), nil,
+		&readoutCloses)
 	expectBoth(opener, adapter, readout)
 	manifest := pinnedManifest(t, adapterContent, readoutContent)
 	if err := manifest.Verify(opener); err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if adapter.closed != 1 || readout.closed != 1 {
+	if adapterCloses != 1 || readoutCloses != 1 {
 		t.Fatalf("closed %d and %d times, want once each",
-			adapter.closed, readout.closed)
+			adapterCloses, readoutCloses)
 	}
 }
 
-// TestVerifyComparesWithoutRegardForCase checks a pin written in
-// capitals matches the same digest found in lower case.
+// TestVerifyComparesWithoutRegardForCase
+//
+//	tests: Manifest.Verify
+//	behaviour: a pin written in capitals matches the digest in lower case
+//	added: 2026-12-09
 func TestVerifyComparesWithoutRegardForCase(t *testing.T) {
 	opener := openerOf(t)
-	expectBoth(opener, streamOf(adapterContent), streamOf(readoutContent))
+	expectBoth(opener, streamOf(t, adapterContent),
+		streamOf(t, readoutContent))
 	upper := strings.ToUpper(digest(bytesOf(adapterContent)))
 	manifest := manifestOf(t, pinnedSource("", adapterFile, upper,
 		readoutFile, digest(bytesOf(readoutContent))))
@@ -525,12 +648,31 @@ func differingParts() []string {
 		digest(bytesOf("adapter!"))}
 }
 
-// TestVerifyRefusesTheFirstFileThatDiffers checks the refusal names the
-// file, the hash wanted and the hash found, and that the second file
-// is never opened.
+// TestVerifyRefusesAnotherDigestInCapitals
+//
+//	tests: Manifest.Verify
+//	behaviour: a pin in capitals for other bytes is refused, and not matched
+//	added: 2026-12-11
+//	anti-test of: TestVerifyComparesWithoutRegardForCase
+func TestVerifyRefusesAnotherDigestInCapitals(t *testing.T) {
+	opener := openerOf(t)
+	opener.EXPECT().Open(adapterFile).Return(streamOf(t, adapterContent), nil)
+	upper := strings.ToUpper(digest(bytesOf("adapter!")))
+	manifest := manifestOf(t, pinnedSource("", adapterFile, upper))
+	err := manifest.Verify(opener)
+	if !refused(err) || !strings.Contains(err.Error(), adapterFile) {
+		t.Fatalf("Verify = %v, want a refusal naming %s", err, adapterFile)
+	}
+}
+
+// TestVerifyRefusesTheFirstFileThatDiffers
+//
+//	tests: Manifest.Verify
+//	behaviour: the first file that differs is named with both hashes, alone
+//	added: 2026-12-09
 func TestVerifyRefusesTheFirstFileThatDiffers(t *testing.T) {
 	opener := openerOf(t)
-	opener.EXPECT().Open(adapterFile).Return(streamOf("adapter!"), nil)
+	opener.EXPECT().Open(adapterFile).Return(streamOf(t, "adapter!"), nil)
 	manifest := pinnedManifest(t, adapterContent, readoutContent)
 	err := manifest.Verify(opener)
 	if !refused(err) {
@@ -543,11 +685,15 @@ func TestVerifyRefusesTheFirstFileThatDiffers(t *testing.T) {
 	}
 }
 
-// TestVerifyNamesTheSecondFileWhenOnlyItDiffers is the anti-test: the
-// first file is right, so the second is opened and named.
+// TestVerifyNamesTheSecondFileWhenOnlyItDiffers
+//
+//	tests: Manifest.Verify
+//	behaviour: with the first file right, the second is opened and named
+//	added: 2026-12-09
+//	anti-test of: TestVerifyRefusesTheFirstFileThatDiffers
 func TestVerifyNamesTheSecondFileWhenOnlyItDiffers(t *testing.T) {
 	opener := openerOf(t)
-	expectBoth(opener, streamOf(adapterContent), streamOf("readout!"))
+	expectBoth(opener, streamOf(t, adapterContent), streamOf(t, "readout!"))
 	manifest := pinnedManifest(t, adapterContent, readoutContent)
 	err := manifest.Verify(opener)
 	if !refused(err) || !strings.Contains(err.Error(), readoutFile) ||
@@ -557,8 +703,12 @@ func TestVerifyNamesTheSecondFileWhenOnlyItDiffers(t *testing.T) {
 	}
 }
 
-// TestVerifyRefusesAFileThatWillNotOpen checks the cause is wrapped and
-// the file named, and nothing after it is opened.
+// TestVerifyRefusesAFileThatWillNotOpen
+//
+//	tests: Manifest.Verify
+//	behaviour: a file that will not open is refused, named, its cause wrapped
+//	added: 2026-12-09
+//	anti-test of: TestVerifyPassesWhenEveryFileHashesToItsPin
 func TestVerifyRefusesAFileThatWillNotOpen(t *testing.T) {
 	opener := openerOf(t)
 	cause := errors.New("no such file")
@@ -571,30 +721,53 @@ func TestVerifyRefusesAFileThatWillNotOpen(t *testing.T) {
 	}
 }
 
-// TestVerifyRefusesAFileThatFailsPartWay checks the cause is wrapped,
-// the file named, and the stream still closed.
-func TestVerifyRefusesAFileThatFailsPartWay(t *testing.T) {
+// TestVerifyPassesAFileReadInSmallPieces
+//
+//	tests: Manifest.Verify
+//	behaviour: a file that gives one byte a read still hashes to its pin
+//	added: 2026-12-11
+func TestVerifyPassesAFileReadInSmallPieces(t *testing.T) {
 	opener := openerOf(t)
-	cause := errors.New("disk went away")
-	broken := &stream{reader: io.MultiReader(strings.NewReader("part"),
-		iotest.ErrReader(cause))}
-	opener.EXPECT().Open(adapterFile).Return(broken, nil)
-	err := pinnedManifest(t, adapterContent, readoutContent).Verify(opener)
-	if !refused(err) || !errors.Is(err, cause) ||
-		!strings.Contains(err.Error(), adapterFile) || broken.closed != 1 {
-		t.Fatalf("Verify = %v, closed %d, want a refusal naming %s "+
-			"wrapping %v", err, broken.closed, adapterFile, cause)
+	slow := streamFrom(t, iotest.OneByteReader(
+		strings.NewReader(adapterContent)), nil, nil)
+	expectBoth(opener, slow, streamOf(t, readoutContent))
+	manifest := pinnedManifest(t, adapterContent, readoutContent)
+	if err := manifest.Verify(opener); err != nil {
+		t.Fatalf("Verify: %v", err)
 	}
 }
 
-// TestVerifyRefusesAFileThatWillNotClose checks a right hash is not
-// enough when the close fails; the anti-test is the passing test above,
-// whose streams close cleanly.
+// TestVerifyRefusesAFileThatFailsPartWay
+//
+//	tests: Manifest.Verify
+//	behaviour: a read that fails part way is refused, named, and closed
+//	added: 2026-12-09
+//	anti-test of: TestVerifyPassesAFileReadInSmallPieces
+func TestVerifyRefusesAFileThatFailsPartWay(t *testing.T) {
+	opener := openerOf(t)
+	cause := errors.New("disk went away")
+	var closes int
+	broken := streamFrom(t, io.MultiReader(strings.NewReader("part"),
+		iotest.ErrReader(cause)), nil, &closes)
+	opener.EXPECT().Open(adapterFile).Return(broken, nil)
+	err := pinnedManifest(t, adapterContent, readoutContent).Verify(opener)
+	if !refused(err) || !errors.Is(err, cause) ||
+		!strings.Contains(err.Error(), adapterFile) || closes != 1 {
+		t.Fatalf("Verify = %v, closed %d, want a refusal naming %s "+
+			"wrapping %v", err, closes, adapterFile, cause)
+	}
+}
+
+// TestVerifyRefusesAFileThatWillNotClose
+//
+//	tests: Manifest.Verify
+//	behaviour: a right hash is not enough when the close fails
+//	added: 2026-12-09
+//	anti-test of: TestVerifyClosesEachFileItOpened
 func TestVerifyRefusesAFileThatWillNotClose(t *testing.T) {
 	opener := openerOf(t)
 	cause := errors.New("close failed")
-	stuck := streamOf(adapterContent)
-	stuck.closeErr = cause
+	stuck := streamFrom(t, strings.NewReader(adapterContent), cause, nil)
 	opener.EXPECT().Open(adapterFile).Return(stuck, nil)
 	err := pinnedManifest(t, adapterContent, readoutContent).Verify(opener)
 	if !refused(err) || !errors.Is(err, cause) ||
@@ -604,8 +777,11 @@ func TestVerifyRefusesAFileThatWillNotClose(t *testing.T) {
 	}
 }
 
-// TestVerifyOpensNothingWhereNothingIsPinned checks a manifest with no
-// pins passes without the opener, which would fail the test if called.
+// TestVerifyOpensNothingWhereNothingIsPinned
+//
+//	tests: Manifest.Verify
+//	behaviour: a manifest with no pins passes without opening anything
+//	added: 2026-12-09
 func TestVerifyOpensNothingWhereNothingIsPinned(t *testing.T) {
 	manifest := manifestOf(t, pinnedSource(""))
 	if err := manifest.Verify(openerOf(t)); err != nil {
@@ -613,8 +789,12 @@ func TestVerifyOpensNothingWhereNothingIsPinned(t *testing.T) {
 	}
 }
 
-// TestVerifyRefusesNoOpener is the anti-test of the one above: a
-// manifest with a pin and no way to open it is refused.
+// TestVerifyRefusesNoOpener
+//
+//	tests: Manifest.Verify
+//	behaviour: a manifest with a pin and no way to open it is refused
+//	added: 2026-12-09
+//	anti-test of: TestVerifyOpensNothingWhereNothingIsPinned
 func TestVerifyRefusesNoOpener(t *testing.T) {
 	manifest := pinnedManifest(t, adapterContent, readoutContent)
 	if err := manifest.Verify(nil); !refused(err) {
@@ -622,9 +802,27 @@ func TestVerifyRefusesNoOpener(t *testing.T) {
 	}
 }
 
-// TestVerifyPassesExactlyWhenTheBytesHashToThePin is the property: each
-// file opened is the pinned bytes or other bytes, and Verify passes
-// exactly when both are the pinned bytes.
+// TestVerifyRefusesAFileThatIsAPrefixOfThePinnedBytes
+//
+//	tests: Manifest.Verify
+//	behaviour: a file that is only the start of the pinned bytes is refused
+//	added: 2026-12-11
+//	anti-test of: TestVerifyPassesExactlyWhenTheBytesHashToThePin
+func TestVerifyRefusesAFileThatIsAPrefixOfThePinnedBytes(t *testing.T) {
+	opener := openerOf(t)
+	opener.EXPECT().Open(adapterFile).Return(
+		streamOf(t, adapterContent[:len(adapterContent)-1]), nil)
+	err := pinnedManifest(t, adapterContent, readoutContent).Verify(opener)
+	if !refused(err) || !strings.Contains(err.Error(), adapterFile) {
+		t.Fatalf("Verify = %v, want a refusal naming %s", err, adapterFile)
+	}
+}
+
+// TestVerifyPassesExactlyWhenTheBytesHashToThePin
+//
+//	tests: Manifest.Verify
+//	behaviour: Verify passes exactly when both files are their pinned bytes
+//	added: 2026-12-09
 func TestVerifyPassesExactlyWhenTheBytesHashToThePin(t *testing.T) {
 	rapid.Check(t, func(test *rapid.T) {
 		anyBytes := rapid.SliceOf(rapid.Byte())
@@ -634,10 +832,16 @@ func TestVerifyPassesExactlyWhenTheBytesHashToThePin(t *testing.T) {
 			anyBytes).Draw(test, "adapter opened")
 		readoutOpened := rapid.OneOf(rapid.Just(readoutPinned),
 			anyBytes).Draw(test, "readout opened")
-		manifest := manifestOf(t, pinnedSource("",
+		manifest := manifestOf(test, pinnedSource("",
 			adapterFile, digest(adapterPinned),
 			readoutFile, digest(readoutPinned)))
-		files := shelf{adapterFile: adapterOpened, readoutFile: readoutOpened}
+		files := modelmocks.NewMockOpener(gomock.NewController(test))
+		held := map[string][]byte{adapterFile: adapterOpened,
+			readoutFile: readoutOpened}
+		files.EXPECT().Open(gomock.Any()).DoAndReturn(
+			func(name string) (io.ReadCloser, error) {
+				return io.NopCloser(bytes.NewReader(held[name])), nil
+			}).AnyTimes()
 		same := bytes.Equal(adapterPinned, adapterOpened) &&
 			bytes.Equal(readoutPinned, readoutOpened)
 		if err := manifest.Verify(files); (err == nil) != same {

@@ -10,6 +10,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// TestNativeLayoutPositionsRelativeToKeptSubject
+//
+//	tests: layoutNativeGroups, nativeFrameForLayout, nativeLayoutFrame.relativeEvidence, nativeLayoutFrame.absolutePlacements
+//	behaviour: layout is asked in offsets from a kept subject and materialized once in world coordinates
+//	added: 2026-12-09
 func TestNativeLayoutPositionsRelativeToKeptSubject(t *testing.T) {
 	water := 0.0
 	kept := nativeInstance{Name: "sampan", Kind: "sampan", Position: &[3]float64{-1500, 10, 2}}
@@ -65,6 +70,11 @@ func TestNativeLayoutPositionsRelativeToKeptSubject(t *testing.T) {
 	}
 }
 
+// TestNativeLayoutMeanWaterlineComesFromAuthoredOcean
+//
+//	tests: authoredNativeWaterline
+//	behaviour: the mean water height is read from the authored ocean and never invented without one
+//	added: 2026-12-09
 func TestNativeLayoutMeanWaterlineComesFromAuthoredOcean(t *testing.T) {
 	raw, err := os.ReadFile("testdata/harbor-seal-sea.yaml")
 	if err != nil {
@@ -83,6 +93,11 @@ func TestNativeLayoutMeanWaterlineComesFromAuthoredOcean(t *testing.T) {
 	}
 }
 
+// TestNativeLayoutSplitsOneRejectedGroup
+//
+//	tests: layoutNativeGroups
+//	behaviour: one rejected group is retried as two smaller jobs, and other failures end the layout
+//	added: 2026-12-09
 func TestNativeLayoutSplitsOneRejectedGroup(t *testing.T) {
 	evidence := []nativeEvidence{{ID: "shore", Kind: nativeSet}, {ID: "boat", Kind: nativeConstructor}}
 	plan := nativePlan{Environment: "shore"}

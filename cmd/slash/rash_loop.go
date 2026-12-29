@@ -23,11 +23,11 @@ import (
 	"time"
 
 	"github.com/slayer-engine/scrith/slayerconfig"
-	"github.com/slayer-engine/slash/rash/bench"
 	"github.com/slayer-engine/slash/rash/check"
 	"github.com/slayer-engine/slash/rash/contract"
 	"github.com/slayer-engine/slash/rash/edits"
 	"github.com/slayer-engine/slash/rash/setdoc"
+	"github.com/slayer-engine/slayer/door/bench"
 	"golang.org/x/term"
 	"mvdan.cc/sh/v3/interp"
 )
@@ -76,11 +76,50 @@ const (
 	noScene = "rash: --scene needs a set file"
 )
 
-// loopOptions is what the command line of the loop said.
+// loopOptions is what the command line of the loop said. The keeper is
+// how the session folder is told where the scene came from; it is the
+// disk's when it is nil.
 type loopOptions struct {
 	scene  string
 	replay string
 	words  string
+	keeper sourceKeeper
+}
+
+// sourceKeeper records, in a session folder, the file its scene was
+// copied from.
+type sourceKeeper interface {
+	// keep records original as the source of the scene in folder.
+	keep(folder, original string) error
+}
+
+// diskKeeper is the sourceKeeper that writes the record to disk.
+type diskKeeper struct{}
+
+// keep writes the record of original into folder.
+func (diskKeeper) keep(folder, original string) error {
+	return rememberSource(folder, original)
+}
+
+// sourceKeeper is the options' keeper, or the disk's when it has none.
+func (options *loopOptions) sourceKeeper() sourceKeeper {
+	if options.keeper == nil {
+		return diskKeeper{}
+	}
+	return options.keeper
+}
+
+// previewArgs is the words of the preview command for the scene at path,
+// with the label and the emoji when they are given.
+func previewArgs(path, label, emoji string) []string {
+	args := []string{previewCommand, path}
+	if label != "" {
+		args = append(args, "--label="+label)
+	}
+	if emoji != "" {
+		args = append(args, "--emoji="+emoji)
+	}
+	return args
 }
 
 // loopInputs is the scene, read and parsed, and what answers the turns.
@@ -97,7 +136,7 @@ type loopInputs struct {
 type benchAssessor struct {
 	ctx       context.Context
 	store     edits.Store
-	workbench Bench
+	workbench bench.Slayer
 	folder    string
 }
 
@@ -123,7 +162,7 @@ type rashLoop struct {
 	pending     *edits.Revision
 	loopScreen
 	session            *edits.Session
-	workbench          Bench
+	workbench          bench.Slayer
 	folder             string
 	contract           string
 	standing           string
@@ -271,7 +310,8 @@ func (assessor benchAssessor) Assess(document *setdoc.Document) error {
 // newRashLoop is the loop over inputs, kept in folder, printing to screen,
 // with the bench to assess and draw by and the reader to check a scene
 // reads by. Its contract is loopContract.
-func newRashLoop(ctx context.Context, workbench Bench, reader check.Reader,
+func newRashLoop(ctx context.Context, workbench bench.Slayer,
+	reader check.Reader,
 	inputs *loopInputs, folder string, screen loopScreen) (*rashLoop,
 	error) {
 	store, err := edits.NewFolder(folder)
@@ -310,12 +350,13 @@ func atTerminal(out io.Writer) bool {
 // rendersAndBench is the renders home and the slayer built in the
 // checkout at root. It refuses when SLAYER_RENDERS is not set and when
 // the checkout is not built.
-func rendersAndBench(root string, settings slayerconfig.Settings) (string, Bench, error) {
+func rendersAndBench(root string,
+	settings slayerconfig.Settings) (string, bench.Slayer, error) {
 	renders := setting(renderHomeVariable, settings.Renders)
 	if !filepath.IsAbs(renders) {
 		return "", nil, errors.New(noRenders)
 	}
-	slayer, err := bench.NewSlayer(root, bench.NewExecRunner())
+	slayer, err := bench.NewCheckout(root, bench.NewExecRunner())
 	if err != nil {
 		return "", nil, fmt.Errorf("rash: %w", err)
 	}
@@ -347,27 +388,23 @@ func (inside *shell) openLoop(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
-	if err := rememberSource(folder, inputs.document.Name()); err != nil {
+	keeper := options.sourceKeeper()
+	if err := keeper.keep(folder, inputs.document.Name()); err != nil {
 		return nil, err
 	}
 	_, interactive := terminalOf(here.Stdin, here.Stdout)
 	screen := loopScreen{out: here.Stdout, terminal: atTerminal(here.Stdout),
 		interactive: interactive, tmux: os.Getenv("TMUX") != "",
 		paint: inside.rashPainterFor(here.Stdin, here.Stdout)}
-	loop, err := newRashLoop(ctx, slayer, check.NewSetReader(), inputs, folder, screen)
+	reader := check.NewSetReaderOver(setReader)
+	loop, err := newRashLoop(ctx, slayer, reader, inputs, folder, screen)
 	if err != nil {
 		return nil, err
 	}
 	if interactive {
 		loop.runPreview = func(ctx context.Context, path, label, emoji string) error {
-			args := []string{previewCommand, path}
-			if label != "" {
-				args = append(args, "--label="+label)
-			}
-			if emoji != "" {
-				args = append(args, "--emoji="+emoji)
-			}
-			return inside.runWorkflow(ctx, here, args)
+			return inside.runWorkflow(ctx, here,
+				previewArgs(path, label, emoji))
 		}
 	}
 	loop.runFinal = func(ctx context.Context, path string) error {

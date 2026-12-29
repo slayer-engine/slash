@@ -13,6 +13,11 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestSceneryMoveProposesTranslatesAndUndoesNamedParts
+//
+//	tests: rashLoop.proposeSceneryMove, translateSceneryGroup, sceneryCoordinateChanges
+//	behaviour: a named group moves as a pending checked proposal that accepts and undoes exactly
+//	added: 2026-12-09
 func TestSceneryMoveProposesTranslatesAndUndoesNamedParts(t *testing.T) {
 	source := sceneryMoveFixture(t, false)
 	noSettings(t)
@@ -55,6 +60,11 @@ func TestSceneryMoveProposesTranslatesAndUndoesNamedParts(t *testing.T) {
 	}
 }
 
+// TestSceneryMoveMatchesOnlyUniqueWholeTokensAndPrefersExactIDs
+//
+//	tests: resolveSceneryMoveName
+//	behaviour: an exact id wins, a unique whole word matches, and a partial or shared word does not
+//	added: 2026-12-09
 func TestSceneryMoveMatchesOnlyUniqueWholeTokensAndPrefersExactIDs(t *testing.T) {
 	for _, example := range []struct {
 		target, want string
@@ -73,7 +83,15 @@ func TestSceneryMoveMatchesOnlyUniqueWholeTokensAndPrefersExactIDs(t *testing.T)
 	}
 }
 
+// TestSceneryMoveRefusesStalePlanAndSplitGroup
+//
+//	tests: translateSceneryGroup, readSceneryOrigin
+//	behaviour: a group that no longer moves as one, and a set that differs from its plan's hash, refuse
+//	added: 2026-12-09
+//	anti-test of: TestSceneryMoveProposesTranslatesAndUndoesNamedParts
 func TestSceneryMoveRefusesStalePlanAndSplitGroup(t *testing.T) {
+	// A broken implementation that moves whatever is named passes the
+	// proposal test and moves a split group here.
 	source := sceneryMoveFixture(t, true)
 	original, _, err := readSceneryOrigin(source)
 	if err != nil {

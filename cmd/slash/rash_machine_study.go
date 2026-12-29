@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -139,12 +138,12 @@ func saveMachineStudy(renders, words string, plan machineStudyPlan, spec machine
 	if err != nil {
 		return "", err
 	}
-	choices, err := json.MarshalIndent(plan, "", "  ")
+	choices, err := receiptDisk.MarshalIndent(plan, "", "  ")
 	if err != nil {
 		return "", err
 	}
 	mechanismHash, sceneHash := sha256.Sum256(mechanism), sha256.Sum256(scene)
-	receipt, err := json.MarshalIndent(machineStudyReceipt{
+	receipt, err := receiptDisk.MarshalIndent(machineStudyReceipt{
 		Request: words, PlanSource: "explicit-request", Plan: plan,
 		MechanismHash: hex.EncodeToString(mechanismHash[:]), SceneHash: hex.EncodeToString(sceneHash[:]),
 		Verified: spec.checked,

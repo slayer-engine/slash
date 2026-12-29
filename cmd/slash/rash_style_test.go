@@ -11,6 +11,11 @@ import (
 	"github.com/slayer-engine/slayer/sets"
 )
 
+// TestNamedRashThemesRetainGroundAndCalibratedAccents
+//
+//	tests: painter.rashRoles, painter.rashSpan, painter.rashThemeName
+//	behaviour: each named theme keeps its ink and ground, names itself and gives distinct readable accents
+//	added: 2026-12-09
 func TestNamedRashThemesRetainGroundAndCalibratedAccents(t *testing.T) {
 	for _, name := range []string{darkTheme, lightTheme} {
 		for _, profile := range []colorprofile.Profile{colorprofile.TrueColor, colorprofile.ANSI256} {
@@ -42,6 +47,11 @@ func TestNamedRashThemesRetainGroundAndCalibratedAccents(t *testing.T) {
 	}
 }
 
+// TestRashRefineNamedThemesPaintActualTerminalOutput
+//
+//	tests: painter.rashSpan, painter.rashPrompt, painter.rashHints
+//	behaviour: at a terminal each named theme paints the prompt, the hints and the errors
+//	added: 2026-12-09
 func TestRashRefineNamedThemesPaintActualTerminalOutput(t *testing.T) {
 	forceColour(t)
 	root := smallCheckout(t)
@@ -69,6 +79,12 @@ func TestRashRefineNamedThemesPaintActualTerminalOutput(t *testing.T) {
 	}
 }
 
+// TestRashRefineScriptsAndNoColorStayPlain
+//
+//	tests: painter.rashSpan, painter.rashThemeName
+//	behaviour: a script and a NO_COLOR terminal get no colour escapes and the plain theme name
+//	added: 2026-12-09
+//	anti-test of: TestRashRefineNamedThemesPaintActualTerminalOutput
 func TestRashRefineScriptsAndNoColorStayPlain(t *testing.T) {
 	forceColour(t)
 	root := smallCheckout(t)
@@ -93,6 +109,11 @@ func TestRashRefineScriptsAndNoColorStayPlain(t *testing.T) {
 	term.finish(t, "exit\r")
 }
 
+// TestRashSanitizesDynamicTextBeforeApplyingTheme
+//
+//	tests: painter.rashSpan
+//	behaviour: terminal controls in dynamic text are removed before the theme paints it
+//	added: 2026-12-09
 func TestRashSanitizesDynamicTextBeforeApplyingTheme(t *testing.T) {
 	look := rolePainter(colorprofile.TrueColor, darkGround)
 	text := look.rashSpan(roleItem, "Mazda\x1b]0;different title\x07")

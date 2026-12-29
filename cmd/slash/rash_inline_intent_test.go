@@ -13,6 +13,41 @@ import (
 
 const inlineTideBrief = "Make a small midnight gallery study. On a cream rectangular plinth, show the freestanding three-dimensional word TIDE in pale brass, facing the camera. A narrow warm spotlight illuminates it against a charcoal floor, with a restrained blue fill. Frame the entire word with some room around it."
 
+// inlineFeatureAt is the inline author feature at a scene path.
+func inlineFeatureAt(t *testing.T, path string) inlineAuthorFeature {
+	t.Helper()
+	for _, feature := range inlineAuthorFeatures {
+		if feature.path == path {
+			return feature
+		}
+	}
+	t.Fatalf("no inline author feature at %s", path)
+	return inlineAuthorFeature{}
+}
+
+// TestPlainWordsNameNoInlineFeatureAndAScreenOverlayIsGuidedToBeOmitted
+//
+//	tests: requestedInlineFeatures, inlineAuthorFeature.guidance
+//	behaviour: plain words request nothing, and the overlay is told to be omitted while others get an example
+//	added: 2026-12-11
+//	anti-test of: TestInlineAuthorIntentRecognizesExplicitFeaturesAndNegation
+func TestPlainWordsNameNoInlineFeatureAndAScreenOverlayIsGuidedToBeOmitted(t *testing.T) {
+	// A reader that found a feature in every brief passes the recognizing
+	// test and fails here.
+	if got := requestedInlineFeatures(request{words: "A clay ball under soft light"}); len(got) != 0 {
+		t.Fatalf("plain words requested %v", got)
+	}
+	overlay := inlineFeatureAt(t, "scene.hud.elements").guidance()
+	wants(t, overlay, "Omit the HUD", "cannot_express")
+	spots := inlineFeatureAt(t, "scene.world.spots").guidance()
+	wants(t, spots, "Example value", "scene.world.spots")
+}
+
+// TestInlineAuthorIntentRecognizesExplicitFeaturesAndNegation
+//
+//	tests: requestedInlineFeatures
+//	behaviour: explicit lettering, spotlight, cloud and overlay asks are found and negated ones are not
+//	added: 2026-12-11
 func TestInlineAuthorIntentRecognizesExplicitFeaturesAndNegation(t *testing.T) {
 	source, err := setdoc.NewDocument("studio.yaml", []byte("scene: {}\n"))
 	if err != nil {
@@ -49,6 +84,46 @@ func TestInlineAuthorIntentRecognizesExplicitFeaturesAndNegation(t *testing.T) {
 	}
 }
 
+// TestAnOmissionThatNamesTheFeaturePathOrItsWordsCountsAsOmittingIt
+//
+//	tests: inlineAuthorFeature.omitted
+//	behaviour: naming the scene path, or the feature's own words, in a cannot_express entry omits it
+//	added: 2026-12-11
+//	anti-test of: TestInlineAuthorIntentRepairsMissingBranchesAndAcceptsActualEntries
+func TestAnOmissionThatNamesTheFeaturePathOrItsWordsCountsAsOmittingIt(t *testing.T) {
+	// A check that ignored what the model said it left out passes the repair
+	// test and fails here.
+	texts := inlineFeatureAt(t, "scene.set.texts")
+	if !texts.omitted([]string{"no SCENE.SET.TEXTS in a self-contained set"}) {
+		t.Error("naming the path was not an omission")
+	}
+	if !texts.omitted([]string{"extruded lettering"}) {
+		t.Error("naming the feature was not an omission")
+	}
+}
+
+// TestAnOmissionAboutADetailOrAPossessiveDoesNotCountAsOmittingTheFeature
+//
+//	tests: inlineAuthorFeature.omitted
+//	behaviour: glare on the spotlight, or the spotlight's colour, is not the spotlight left out
+//	added: 2026-12-11
+//	anti-test of: TestInlineAuthorIntentRequiresSpecificOmissionWithEmptyCollections
+func TestAnOmissionAboutADetailOrAPossessiveDoesNotCountAsOmittingTheFeature(t *testing.T) {
+	// A check that matched any mention of the words passes the empty
+	// collections test and fails here.
+	spots := inlineFeatureAt(t, "scene.world.spots")
+	for _, omission := range []string{"glare on the spotlight", "the spotlight's colour", "the spotlight’s colour"} {
+		if spots.omitted([]string{omission}) {
+			t.Errorf("%q counted as omitting the spotlight", omission)
+		}
+	}
+}
+
+// TestInlineAuthorIntentRepairsMissingBranchesAndAcceptsActualEntries
+//
+//	tests: rashSession.proposeSketch
+//	behaviour: a reply missing requested branches is sent back with their shapes and then accepted
+//	added: 2026-12-11
 func TestInlineAuthorIntentRepairsMissingBranchesAndAcceptsActualEntries(t *testing.T) {
 	chat, mock, _, _ := opened(t)
 	request := request{words: inlineTideBrief}
@@ -75,6 +150,11 @@ func TestInlineAuthorIntentRepairsMissingBranchesAndAcceptsActualEntries(t *test
 	}
 }
 
+// TestInlineAuthorIntentRequiresSpecificOmissionWithEmptyCollections
+//
+//	tests: rashSession.check
+//	behaviour: empty requested branches need a specific omission, and borrowed theme files are refused
+//	added: 2026-12-11
 func TestInlineAuthorIntentRequiresSpecificOmissionWithEmptyCollections(t *testing.T) {
 	chat, _, _, _ := opened(t)
 	candidate := clayBall(t)

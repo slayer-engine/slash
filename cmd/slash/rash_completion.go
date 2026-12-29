@@ -145,7 +145,7 @@ func (rash *rashCompleter) words(prefix string) []string {
 		words = append(words, stem+subject)
 	}
 	if len(choices) == 0 {
-		choices, _ = gadgetInventory()
+		choices, _ = gadgetInventory.Specimens()
 	}
 	for _, item := range choices {
 		words = append(words, stem+item.ID, stem+item.Title)

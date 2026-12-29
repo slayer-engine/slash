@@ -160,7 +160,9 @@ func planetaryStillRaster(scene set.Set) (nativeRaster, error) {
 	if rigged || width < 1 || height < 1 {
 		return nativeRaster{}, fmt.Errorf("checked planetary framing needs a pinhole film with a raster size")
 	}
-	shot, err := scene.Shot(names[0], func(string) (maths.Vec, bool) { return maths.Vec{}, false })
+	// A camera that stands off a named asset is a schema one camera, and a
+	// world is not: the lookup of a named asset is never asked for here.
+	shot, err := scene.Shot(names[0], nil)
 	if err != nil {
 		return nativeRaster{}, err
 	}

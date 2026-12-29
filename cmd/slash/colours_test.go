@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// TestColoursPrintsALinePerRole
+//
+//	tests: showColours, shellTheme.sampleLine
+//	behaviour: the verb prints one line per role with the role and Charmtone key, and no escape
+//	added: 2026-12-09
+//
 // TestColoursPrintsALinePerRole: one line for each role, labelled with
 // the role and the Charmtone key, in the theme in force, and nothing else.
 func TestColoursPrintsALinePerRole(t *testing.T) {
@@ -34,6 +40,13 @@ func TestColoursPrintsALinePerRole(t *testing.T) {
 	}
 }
 
+// TestColoursNamesTheThemeInForce
+//
+//	tests: showColours, shellTheme.keyName
+//	behaviour: in a ground theme the verb names its ink and ground and no Charmtone role key
+//	added: 2026-12-09
+//	anti-test of: TestColoursPrintsALinePerRole
+//
 // TestColoursNamesTheThemeInForce is the anti-test: the same verb in a
 // ground theme names its ink and ground, and no Charmtone role key.
 func TestColoursNamesTheThemeInForce(t *testing.T) {
@@ -47,6 +60,11 @@ func TestColoursNamesTheThemeInForce(t *testing.T) {
 	}
 }
 
+// TestColoursCanNameTheCurrentLibreadmeProfile
+//
+//	tests: showColours
+//	behaviour: with --profile the verb names the current libreadme profile and its contrast targets
+//	added: 2026-12-09
 func TestColoursCanNameTheCurrentLibreadmeProfile(t *testing.T) {
 	var out, errs bytes.Buffer
 	status := tool().RunWith([]string{"colours", "--profile"}, nil, &out, &errs)
@@ -57,6 +75,12 @@ func TestColoursCanNameTheCurrentLibreadmeProfile(t *testing.T) {
 		"4.5 accents", "Malibu")
 }
 
+// TestColoursRefusesWhatItWasNotAsked
+//
+//	tests: showColours
+//	behaviour: an argument, and a theme that is not one, are refused with nothing printed
+//	added: 2026-12-09
+//
 // TestColoursRefusesWhatItWasNotAsked: an argument, and a theme that is
 // not one, are refused, and nothing is printed.
 func TestColoursRefusesWhatItWasNotAsked(t *testing.T) {
@@ -91,6 +115,12 @@ func Example_colours() {
 	// 0
 }
 
+// TestColoursAtATerminalPaintsForItsGround
+//
+//	tests: showColours, groundOfTerminal
+//	behaviour: at a terminal that answers white each sample is in its light key
+//	added: 2026-12-09
+//
 // TestColoursAtATerminalPaintsForItsGround runs the verb at a terminal
 // that answers white: each sample is in its light key.
 func TestColoursAtATerminalPaintsForItsGround(t *testing.T) {

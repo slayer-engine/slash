@@ -14,6 +14,11 @@ import (
 // unknownWord is a Word that is none of the three.
 const unknownWord edits.Word = 99
 
+// TestWordSaysItselfAsItIsRecorded
+//
+//	tests: Word.String
+//	behaviour: unsaid, kept and undone say nothing, keep and undo, as the record writes them
+//	added: 2026-12-09
 func TestWordSaysItselfAsItIsRecorded(t *testing.T) {
 	for word, want := range map[edits.Word]string{
 		edits.Unsaid: "", edits.Kept: "keep", edits.Undone: "undo",
@@ -24,6 +29,12 @@ func TestWordSaysItselfAsItIsRecorded(t *testing.T) {
 	}
 }
 
+// TestWordsDifferFromOneAnother
+//
+//	tests: Word.String
+//	behaviour: keep and undo are told apart, and a word that is none of the three says nothing
+//	added: 2026-12-09
+//	anti-test of: TestWordSaysItselfAsItIsRecorded
 func TestWordsDifferFromOneAnother(t *testing.T) {
 	if edits.Kept.String() == edits.Undone.String() {
 		t.Fatal("keep and undo must be told apart")
@@ -34,6 +45,11 @@ func TestWordsDifferFromOneAnother(t *testing.T) {
 	}
 }
 
+// TestNewSessionWritesTheSceneAndRecordsTheStart
+//
+//	tests: NewSession, Session.Document, Session.Turns
+//	behaviour: a new session keeps the scene it started on, has no turns and records one start line
+//	added: 2026-12-09
 func TestNewSessionWritesTheSceneAndRecordsTheStart(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -78,6 +94,12 @@ func (args arguments) start() (*edits.Session, error) {
 	return edits.NewSession(store, held, agreement, answerer, judge, nil)
 }
 
+// TestNewSessionRefusesANilArgument
+//
+//	tests: NewSession
+//	behaviour: leaving out any one of the six arguments is refused and gives no session
+//	added: 2026-12-09
+//	anti-test of: TestNewSessionWritesTheSceneAndRecordsTheStart
 func TestNewSessionRefusesANilArgument(t *testing.T) {
 	for _, without := range []string{
 		"store", "document", "contract", "model", "judge", "clock",
@@ -122,6 +144,11 @@ func (rig *fixture) failingStart(first *setdoc.Document, step int,
 	inOrder(chain...)
 }
 
+// TestNewSessionRefusesWhenTheStoreRefuses
+//
+//	tests: NewSession
+//	behaviour: a store that fails the copy, the scene file or the record gives a refusal wrapping the cause
+//	added: 2026-12-09
 func TestNewSessionRefusesWhenTheStoreRefuses(t *testing.T) {
 	cause := errors.New("disk full")
 	for step, name := range []string{"scene copy", "scene file", "record"} {
@@ -140,6 +167,11 @@ func TestNewSessionRefusesWhenTheStoreRefuses(t *testing.T) {
 	}
 }
 
+// TestAskAppliesAScene
+//
+//	tests: Session.Ask, Turn.Applied, Turn.Report, Session.Document
+//	behaviour: a turn the checker passes is numbered one, applied, and becomes the scene in hand
+//	added: 2026-12-09
 func TestAskAppliesAScene(t *testing.T) {
 	rig := newFixture(t)
 	first, second := document(t, firstScene), document(t, secondScene)
@@ -168,6 +200,11 @@ func TestAskAppliesAScene(t *testing.T) {
 	}
 }
 
+// TestAskRecordsAnActionOnOneLine
+//
+//	tests: Session.Ask
+//	behaviour: an action spread over lines is written to the record on the record's one line
+//	added: 2026-12-09
 func TestAskRecordsAnActionOnOneLine(t *testing.T) {
 	rig := newFixture(t)
 	first, second := document(t, firstScene), document(t, secondScene)
@@ -183,6 +220,12 @@ func TestAskRecordsAnActionOnOneLine(t *testing.T) {
 	}
 }
 
+// TestAskDoesNotApplyWhatTheCheckerFailed
+//
+//	tests: Session.Ask, Turn.Applied, Session.Turns
+//	behaviour: a turn the checker fails is still a turn but leaves the scene in hand where it was
+//	added: 2026-12-09
+//	anti-test of: TestAskAppliesAScene
 func TestAskDoesNotApplyWhatTheCheckerFailed(t *testing.T) {
 	rig := newFixture(t)
 	first, second := document(t, firstScene), document(t, secondScene)
@@ -203,6 +246,11 @@ func TestAskDoesNotApplyWhatTheCheckerFailed(t *testing.T) {
 	}
 }
 
+// TestAskRecordsADeclinedTurn
+//
+//	tests: Session.Ask, Turn.Declined, Turn.Report
+//	behaviour: an empty action is a declined turn with the declined report and no change of scene
+//	added: 2026-12-09
 func TestAskRecordsADeclinedTurn(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -220,6 +268,11 @@ func TestAskRecordsADeclinedTurn(t *testing.T) {
 	}
 }
 
+// TestAskRecordsAShapeRefusalAsATurn
+//
+//	tests: Session.Ask, Turn.Report
+//	behaviour: a reply that will not parse is a turn with a failed shape verdict and its reply recorded
+//	added: 2026-12-09
 func TestAskRecordsAShapeRefusalAsATurn(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -241,6 +294,12 @@ func TestAskRecordsAShapeRefusalAsATurn(t *testing.T) {
 	}
 }
 
+// TestAskRecordsABoundsRefusalAsATurn
+//
+//	tests: Session.Ask, Turn.Report
+//	behaviour: an action that will not resolve fails the bounds verdict while the shape verdict passes
+//	added: 2026-12-09
+//	anti-test of: TestAskRecordsAShapeRefusalAsATurn
 func TestAskRecordsABoundsRefusalAsATurn(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -251,6 +310,9 @@ func TestAskRecordsABoundsRefusalAsATurn(t *testing.T) {
 		t.Fatalf("line %q applied %v declined %v", turn.Line(),
 			turn.Applied(), turn.Declined())
 	}
+	if shape := turn.Report().Verdicts()[0]; shape.Standing() != check.Passed {
+		t.Fatalf("shape verdict %+v, want passed", shape)
+	}
 	bounds := turn.Report().Verdicts()[1]
 	if bounds.Name() != check.Bounds || bounds.Standing() != check.Failed {
 		t.Fatalf("bounds verdict %+v, want failed", bounds)
@@ -260,6 +322,11 @@ func TestAskRecordsABoundsRefusalAsATurn(t *testing.T) {
 	}
 }
 
+// TestAskNumbersTurnsOldestFirst
+//
+//	tests: Session.Ask, Session.Turns, Turn.Number
+//	behaviour: applied and declined turns are numbered from one, oldest first
+//	added: 2026-12-09
 func TestAskNumbersTurnsOldestFirst(t *testing.T) {
 	rig := newFixture(t)
 	first, second := document(t, firstScene), document(t, secondScene)
@@ -282,6 +349,11 @@ func TestAskNumbersTurnsOldestFirst(t *testing.T) {
 	}
 }
 
+// TestTurnsGivesACopy
+//
+//	tests: Session.Turns
+//	behaviour: changing the slice Turns gave does not change the turns the session holds
+//	added: 2026-12-09
 func TestTurnsGivesACopy(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -342,6 +414,11 @@ func unrecordable(play *script, _ error) {
 	play.actionJSON, play.unrecorded = "not json", true
 }
 
+// TestAskReturnsAnErrorAndNoTurn
+//
+//	tests: Session.Ask
+//	behaviour: a cut, model, judge or store failure gives an error and no turn, leaving no trace
+//	added: 2026-12-09
 func TestAskReturnsAnErrorAndNoTurn(t *testing.T) {
 	cause := errors.New("it broke")
 	for _, broken := range failures() {
@@ -366,6 +443,12 @@ func TestAskReturnsAnErrorAndNoTurn(t *testing.T) {
 	}
 }
 
+// TestAskGoesThroughWhenNothingFails
+//
+//	tests: Session.Ask
+//	behaviour: the script that the failure table changes goes through unchanged, giving one turn
+//	added: 2026-12-09
+//	anti-test of: TestAskReturnsAnErrorAndNoTurn
 func TestAskGoesThroughWhenNothingFails(t *testing.T) {
 	rig := newFixture(t)
 	first, second := document(t, firstScene), document(t, secondScene)
@@ -376,6 +459,12 @@ func TestAskGoesThroughWhenNothingFails(t *testing.T) {
 	}
 }
 
+// TestAskTakesTheNumberAgainWhenTheRecordWillNotTake
+//
+//	tests: Session.Ask, Session.Turns
+//	behaviour: a turn the record refused takes no number, so the retry is turn one
+//	added: 2026-12-09
+//	anti-test of: TestAskNumbersTurnsOldestFirst
 func TestAskTakesTheNumberAgainWhenTheRecordWillNotTake(t *testing.T) {
 	rig := newFixture(t)
 	first, second := document(t, firstScene), document(t, secondScene)

@@ -1,0 +1,108 @@
+$schema: https://github.com/janearc/slayer/schemas/ecosystem-v2.json
+# The banner of slash: an old terminal on a desk in the dark, its screen cut open with one stroke, and an
+# orca coming up out of the sea behind it. One second into her leap.
+scene:
+  name: a screen cut open
+  seed: 5
+  setting: space
+  light: none
+  renderer: gpu-native
+  volume-lighting: cached
+  film: {width: 2000, height: 800, rays: 3, wide: 32, exposure: 1, print: {knee: 0.75, top: 8, source: eye}}
+  cameras:
+    banner:
+      title: the terminal and what is behind its screen
+      location: {at: [-0.1700, -0.6000, 2.1200]}
+      orientation: {look_at: [0.0200, 0.0000, 2.1000]}
+  recipes:
+    whale: {animal: {family: whale, species: orca, pose: swim}}
+  set:
+    things:
+      terminal: {kind: slashed-terminal-wide, seed: 1, heading: {value: 180, unit: deg}, position: {east: {value: 0, unit: m}, north: {value: 0, unit: m}, up: {value: 1.7, unit: m}}}
+      whale: {recipe: whale, seed: 5, complexity: quick, splashes: {}, course: {keys: [{at: {value: 0.0000, unit: s}, east: 2.1363, north: 21.2596, up: -4.0000, heading: 57.8192, pitch: 0.0000, heel: -73.7543}, {at: {value: 0.1600, unit: s}, east: 2.5651, north: 20.5780, up: -4.0000, heading: 57.8192, pitch: 0.0000, heel: -72.2283}, {at: {value: 0.3200, unit: s}, east: 2.9940, north: 19.8965, up: -4.0000, heading: 57.8192, pitch: 0.0000, heel: -70.3982}, {at: {value: 0.4800, unit: s}, east: 3.4229, north: 19.2150, up: -4.0000, heading: 57.8192, pitch: 0.0000, heel: -68.1682}, {at: {value: 0.6400, unit: s}, east: 3.8517, north: 18.5334, up: -3.3618, heading: 57.8192, pitch: 0.0000, heel: -65.4010}, {at: {value: 0.8000, unit: s}, east: 4.2806, north: 17.8519, up: -1.7285, heading: 57.8192, pitch: 0.0000, heel: -61.8946}, {at: {value: 0.9600, unit: s}, east: 4.7095, north: 17.1704, up: -0.3463, heading: 57.8192, pitch: 0.0000, heel: -57.3479}, {at: {value: 1.1200, unit: s}, east: 5.1383, north: 16.4889, up: 0.7847, heading: 57.8192, pitch: 0.0000, heel: -51.3100}, {at: {value: 1.2800, unit: s}, east: 5.5672, north: 15.8073, up: 1.6646, heading: 57.8192, pitch: 0.0000, heel: -43.1303}, {at: {value: 1.4400, unit: s}, east: 5.9960, north: 15.1258, up: 2.2934, heading: 57.8192, pitch: 0.0000, heel: -32.0011}, {at: {value: 1.6000, unit: s}, east: 6.4249, north: 14.4443, up: 2.6710, heading: 57.8192, pitch: 0.0000, heel: -17.3811}, {at: {value: 1.7600, unit: s}, east: 6.8538, north: 13.7627, up: 2.7975, heading: 57.8192, pitch: 0.0000, heel: -0.0653}, {at: {value: 1.9200, unit: s}, east: 7.2826, north: 13.0812, up: 2.6728, heading: 57.8192, pitch: 0.0000, heel: 17.2620}, {at: {value: 2.0800, unit: s}, east: 7.7115, north: 12.3997, up: 2.2971, heading: 57.8192, pitch: 0.0000, heel: 31.9071}, {at: {value: 2.2400, unit: s}, east: 8.1404, north: 11.7181, up: 1.6701, heading: 57.8192, pitch: 0.0000, heel: 43.0606}, {at: {value: 2.4000, unit: s}, east: 8.5692, north: 11.0366, up: 0.7921, heading: 57.8192, pitch: 0.0000, heel: 51.2589}, {at: {value: 2.5600, unit: s}, east: 8.9981, north: 10.3551, up: -0.3371, heading: 57.8192, pitch: 0.0000, heel: 57.3099}]}}
+  world:
+    unit: 1
+    suns:
+      low: {toward: [0.3214, 0.9429, 0.0872], colour: {srgb_linear: [5.2, 3.3, 1.7]}, source: eye}
+      side: {toward: [-0.75, -0.52, 0.55], colour: {srgb_linear: [2.6, 2.3, 2.1]}, source: eye}
+    sky:
+      horizon: {srgb_linear: [1.35, 0.80, 0.46]}
+      zenith: {srgb_linear: [0.16, 0.42, 0.72]}
+      zenith-altitude: 16
+      ground: {srgb_linear: [0.02, 0.07, 0.09]}
+      source: eye
+    materials:
+      wood: {colour: {srgb_linear: [0.030, 0.014, 0.008]}, source: eye}
+      wall: {colour: {srgb_linear: [0.040, 0.034, 0.060]}, source: eye}
+      soot: {colour: {srgb_linear: [0.0015, 0.0015, 0.002]}, source: eye}
+      sunface: {colour: {srgb_linear: [0, 0, 0]}, glow: {srgb_linear: [9, 6.2, 3.1]}, source: eye}
+      seawater:
+        colour: {srgb_linear: [0.01, 0.06, 0.07]}
+        clear: {through: 1, index: 1.333, gloss: 1, rank: 0, extinction-per-metre: [0.35, 0.10, 0.07]}
+        source: "made up: green coastal water, by eye"
+    ocean:
+      material: seawater
+      middle: [0, 0, 0]
+      unbounded: true
+      motion: scene-clock
+      sea: {wind: {value: 5, unit: m/s}, fetch: {value: 30000, unit: m}, depth: {value: 0, unit: m}, toward: {value: 4.2, unit: rad}}
+      seed: 7
+      time: {value: 0, unit: s}
+      glint: {model: cox-munk}
+      source: eye
+    spheres:
+      sun: {material: sunface, middle: [2892.1975, 8486.4544, 784.4017], radius: 112.5000, source: eye}
+    boxes:
+      desk: {material: wood, middle: [-0.2000, -0.0500, 1.6750], size: [2.6000, 1.1400, 0.0500], source: eye}
+      floor: {material: wood, middle: [-0.6000, 0.2000, 0.8900], size: [8.0000, 5.6000, 0.1000], source: eye}
+      ceiling: {material: wall, middle: [-0.6000, 0.2000, 3.6500], size: [8.0000, 5.6000, 0.1000], source: eye}
+      left: {material: wall, middle: [-4.6500, 0.2000, 2.2700], size: [0.1000, 5.6000, 2.8600], source: eye}
+      right: {material: wall, middle: [3.4500, 0.2000, 2.2700], size: [0.1000, 5.6000, 2.8600], source: eye}
+      front: {material: wall, middle: [-0.6000, -2.6500, 2.2700], size: [8.0000, 0.1000, 2.8600], source: eye}
+      hood0-l: {material: soot, middle: [-0.1551, 0.4857, 1.9929], size: [0.0150, 0.3714, 0.8540], source: eye}
+      hood0-r: {material: soot, middle: [0.5356, 0.4857, 1.9929], size: [0.0150, 0.3714, 0.8540], source: eye}
+      hood0-d: {material: soot, middle: [0.1902, 0.4857, 1.5733], size: [0.6757, 0.3714, 0.0150], source: eye}
+      hood0-u: {material: soot, middle: [0.1902, 0.4857, 2.4124], size: [0.6757, 0.3714, 0.0150], source: eye}
+      hood1-l: {material: soot, middle: [-0.1427, 0.8571, 1.9557], size: [0.0150, 0.3714, 1.0831], source: eye}
+      hood1-r: {material: soot, middle: [0.7337, 0.8571, 1.9557], size: [0.0150, 0.3714, 1.0831], source: eye}
+      hood1-d: {material: soot, middle: [0.2955, 0.8571, 1.4217], size: [0.8614, 0.3714, 0.0150], source: eye}
+      hood1-u: {material: soot, middle: [0.2955, 0.8571, 2.4898], size: [0.8614, 0.3714, 0.0150], source: eye}
+      hood2-l: {material: soot, middle: [-0.1304, 1.2286, 1.9186], size: [0.0150, 0.3714, 1.3121], source: eye}
+      hood2-r: {material: soot, middle: [0.9318, 1.2286, 1.9186], size: [0.0150, 0.3714, 1.3121], source: eye}
+      hood2-d: {material: soot, middle: [0.4007, 1.2286, 1.2700], size: [1.0471, 0.3714, 0.0150], source: eye}
+      hood2-u: {material: soot, middle: [0.4007, 1.2286, 2.5671], size: [1.0471, 0.3714, 0.0150], source: eye}
+      hood3-l: {material: soot, middle: [-0.1180, 1.6000, 1.8814], size: [0.0150, 0.3714, 1.5412], source: eye}
+      hood3-r: {material: soot, middle: [1.1299, 1.6000, 1.8814], size: [0.0150, 0.3714, 1.5412], source: eye}
+      hood3-d: {material: soot, middle: [0.5060, 1.6000, 1.1183], size: [1.2329, 0.3714, 0.0150], source: eye}
+      hood3-u: {material: soot, middle: [0.5060, 1.6000, 2.6445], size: [1.2329, 0.3714, 0.0150], source: eye}
+      hood4-l: {material: soot, middle: [-0.1056, 1.9714, 1.8443], size: [0.0150, 0.3714, 1.7702], source: eye}
+      hood4-r: {material: soot, middle: [1.3280, 1.9714, 1.8443], size: [0.0150, 0.3714, 1.7702], source: eye}
+      hood4-d: {material: soot, middle: [0.6112, 1.9714, 0.9667], size: [1.4186, 0.3714, 0.0150], source: eye}
+      hood4-u: {material: soot, middle: [0.6112, 1.9714, 2.7219], size: [1.4186, 0.3714, 0.0150], source: eye}
+      hood5-l: {material: soot, middle: [-0.0932, 2.3429, 1.8071], size: [0.0150, 0.3714, 1.9993], source: eye}
+      hood5-r: {material: soot, middle: [1.5261, 2.3429, 1.8071], size: [0.0150, 0.3714, 1.9993], source: eye}
+      hood5-d: {material: soot, middle: [0.7164, 2.3429, 0.8150], size: [1.6043, 0.3714, 0.0150], source: eye}
+      hood5-u: {material: soot, middle: [0.7164, 2.3429, 2.7993], size: [1.6043, 0.3714, 0.0150], source: eye}
+      hood6-l: {material: soot, middle: [-0.0808, 2.7143, 1.7700], size: [0.0150, 0.3714, 2.2283], source: eye}
+      hood6-r: {material: soot, middle: [1.7242, 2.7143, 1.7700], size: [0.0150, 0.3714, 2.2283], source: eye}
+      hood6-d: {material: soot, middle: [0.8217, 2.7143, 0.6633], size: [1.7900, 0.3714, 0.0150], source: eye}
+      hood6-u: {material: soot, middle: [0.8217, 2.7143, 2.8767], size: [1.7900, 0.3714, 0.0150], source: eye}
+      back-l: {material: wall, middle: [-2.3350, 2.9500, 2.2700], size: [4.5300, 0.1000, 2.6600], source: eye}
+      back-r: {material: wall, middle: [2.5850, 2.9500, 2.2700], size: [1.6300, 0.1000, 2.6600], source: eye}
+      back-u: {material: wall, middle: [0.8500, 2.9500, 3.2450], size: [1.8400, 0.1000, 0.7100], source: eye}
+    lamps:
+      lip0: {at: [-0.0708, -0.0550, 1.9510], temperature: 20000, strength: 0.0024, radius: 0.004, size: 0.04, source: eye}
+      lip1: {at: [-0.0354, -0.0550, 2.0055], temperature: 20000, strength: 0.0024, radius: 0.004, size: 0.04, source: eye}
+      lip2: {at: [0.0000, -0.0550, 2.0600], temperature: 20000, strength: 0.0024, radius: 0.004, size: 0.04, source: eye}
+      lip3: {at: [0.0354, -0.0550, 2.1145], temperature: 20000, strength: 0.0024, radius: 0.004, size: 0.04, source: eye}
+      lip4: {at: [0.0708, -0.0550, 2.1690], temperature: 20000, strength: 0.0024, radius: 0.004, size: 0.04, source: eye}
+      room-right: {at: [2.4, 1.2, 1.9000], temperature: 2300, strength: 0.2800, radius: 0.05, size: 0.9, source: eye}
+      room-low: {at: [-1.7, 1.9, 1.4000], temperature: 9000, strength: 0.5000, radius: 0.05, size: 0.9, source: eye}
+    spots:
+      sky0: {at: [-0.0626, 0.09, 1.9636], aim: [-0.0626, -0.4, 2.0000], cone: 80, soft: 30, size: [0.07, 0.10], temperature: 3100, strength: 5.0000, source: eye}
+      sky1: {at: [0.0000, 0.09, 2.0600], aim: [0.0000, -0.4, 2.0000], cone: 80, soft: 30, size: [0.07, 0.10], temperature: 3100, strength: 5.0000, source: eye}
+      sky2: {at: [0.0626, 0.09, 2.1564], aim: [0.0626, -0.4, 2.0000], cone: 80, soft: 30, size: [0.07, 0.10], temperature: 3100, strength: 5.0000, source: eye}
+      out0: {at: [-0.0599, -0.05, 1.9677], aim: [-0.0599, -0.4, 1.9000], cone: 88, soft: 20, size: [0.05, 0.09], temperature: 2900, strength: 4.0000, source: eye}
+      out1: {at: [0.0000, -0.05, 2.0600], aim: [0.0000, -0.4, 1.9000], cone: 88, soft: 20, size: [0.05, 0.09], temperature: 2900, strength: 4.0000, source: eye}
+      out2: {at: [0.0599, -0.05, 2.1523], aim: [0.0599, -0.4, 1.9000], cone: 88, soft: 20, size: [0.05, 0.09], temperature: 2900, strength: 4.0000, source: eye}
+      sunin: {at: [0.0600, 0.27, 2.2200], aim: [-0.1400, -0.17, 1.8100], cone: 40, soft: 4, size: [0.02, 0.02], temperature: 3300, strength: 260.0000, source: eye}

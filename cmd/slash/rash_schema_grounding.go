@@ -102,10 +102,8 @@ func authorSchemaGrounding(raw []byte) ([]authorSchemaFragment, error) {
 		if len(needed) > 0 {
 			node = map[string]any{"allOf": []any{node}, "$defs": needed}
 		}
-		raw, err := json.Marshal(node)
-		if err != nil {
-			return nil, err
-		}
+		// The node was decoded from JSON a moment ago, so encoding it cannot fail.
+		raw, _ := json.Marshal(node)
 		path, err := setdoc.NewPath(keys...)
 		if err != nil {
 			return nil, err
@@ -116,10 +114,8 @@ func authorSchemaGrounding(raw []byte) ([]authorSchemaFragment, error) {
 			// fields and constructor names. Keep the deepest outline that fits.
 			for depth := shrinkDepth; depth >= 1; depth-- {
 				small := shrinker{definitions: definitions}.shrink(full, depth, "")
-				raw, err := json.Marshal(small)
-				if err != nil {
-					return nil, err
-				}
+				// The outline is cut from the same decoded JSON, so it encodes.
+				raw, _ := json.Marshal(small)
 				block = path.String() + "\nField outline (nested constraints abbreviated): " + string(raw)
 				if len(block) <= maxAuthorFragmentBytes {
 					break

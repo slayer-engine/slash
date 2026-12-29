@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/slayer-engine/slash/rash/check"
 	"github.com/slayer-engine/slash/rash/contract"
 	contractmocks "github.com/slayer-engine/slash/rash/contract/mocks"
 	"github.com/slayer-engine/slash/rash/edits"
@@ -35,6 +34,10 @@ const (
 
 	// highestHip is the largest hip value a drawn turn sets.
 	highestHip = 5
+
+	// appliedHip is the hip value the applied turn of the scene-file
+	// test sets.
+	appliedHip = 3
 )
 
 // operations is every operation a sequence may hold.
@@ -50,7 +53,7 @@ type plan struct {
 }
 
 // reporter is what a run reports a broken property to: a rapid.T in a
-// property test, and a stand-in that panics in the anti-tests.
+// property test, and a testing.T in an ordinary test.
 type reporter interface {
 	Errorf(format string, args ...any)
 	Fatalf(format string, args ...any)
@@ -101,7 +104,7 @@ func newLife(rt reporter) *life {
 	ctrl := gomock.NewController(rt)
 	run := &life{rt: rt, files: map[string][]byte{},
 		afters: map[*edits.Turn]string{}}
-	judge, err := check.NewChecker(agreeable{}, agreeable{})
+	judge, err := agreeableChecker(ctrl)
 	if err != nil {
 		rt.Fatalf("NewChecker: %v", err)
 	}
@@ -239,8 +242,7 @@ func (run *life) ask(after *setdoc.Document, allowed []string, declined bool) {
 	run.redoable = nil
 }
 
-// step does one drawn operation and checks it was done or refused as it
-// should have been.
+// step does one drawn operation.
 func (run *life) step(operation string, hip int) {
 	current := readHip(run.rt, run.session.Document())
 	switch operation {
@@ -340,6 +342,11 @@ func (run *life) wantStep(operation string, before []byte) {
 	}
 }
 
+// TestPropertyTheSceneInHandFollowsTheTurns
+//
+//	tests: Session.Ask, Session.Keep, Session.Undo, Session.Redo
+//	behaviour: over drawn sequences the scene in hand follows the turns and the record only grows
+//	added: 2026-12-09
 func TestPropertyTheSceneInHandFollowsTheTurns(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		run := newLife(rt)
@@ -355,87 +362,30 @@ func TestPropertyTheSceneInHandFollowsTheTurns(t *testing.T) {
 	})
 }
 
-// trip is what the anti-tests' reporter panics with.
-type trip struct{}
-
-// tripwire is a reporter that panics when a property is reported broken.
-type tripwire struct{}
-
-// Errorf panics with a trip.
-func (tripwire) Errorf(string, ...any) { panic(trip{}) }
-
-// Fatalf panics with a trip.
-func (tripwire) Fatalf(string, ...any) { panic(trip{}) }
-
-// tripped says fn reported a broken property.
-func tripped(fn func()) (broke bool) {
-	defer func() {
-		if found := recover(); found != nil {
-			_, broke = found.(trip)
-		}
-	}()
-	fn()
-	return false
-}
-
-// appliedRun is a run on a tripwire that has taken one applied turn,
-// with the record as it stood before it.
-func appliedRun() (*life, []byte) {
-	run := newLife(tripwire{})
-	before := slices.Clone(run.files[edits.RecordFile])
-	run.step(opApply, 3)
-	return run, before
-}
-
-func TestAntiPropertyNoticesAWrongScene(t *testing.T) {
-	run, before := appliedRun()
-	if tripped(func() { run.wantStep(opApply, before) }) {
-		t.Fatal("a run that did as it should was reported broken")
+// TestUndoAndRedoPutTheSceneFileBackWithTheSceneInHand
+//
+//	tests: Session.Ask, Session.Undo, Session.Redo
+//	behaviour: the scene file the store holds is the first scene after an undo and the turn's after a redo
+//	added: 2026-12-11
+//	anti-test of: TestPropertyTheSceneInHandFollowsTheTurns
+func TestUndoAndRedoPutTheSceneFileBackWithTheSceneInHand(t *testing.T) {
+	// A Session whose Undo and Redo move only the scene in hand, and
+	// leave the scene file as the last turn wrote it, passes the
+	// property, which reads the scene in hand and the record and never
+	// the scene file, and fails here.
+	run := newLife(t)
+	first := slices.Clone(run.files[edits.SceneFile])
+	run.step(opApply, appliedHip)
+	applied := slices.Clone(run.files[edits.SceneFile])
+	if bytes.Equal(first, applied) {
+		t.Fatal("the applied turn did not change the scene file")
 	}
-	run.afters[run.session.Turns()[0]] = "another scene"
-	if !tripped(func() { run.wantStep(opApply, before) }) {
-		t.Fatal("a scene in hand that is not the turn's was not noticed")
+	run.undo()
+	if got := run.files[edits.SceneFile]; !bytes.Equal(got, first) {
+		t.Errorf("after Undo the scene file is %q, want %q", got, first)
 	}
-}
-
-func TestAntiPropertyNoticesALostRecord(t *testing.T) {
-	run, before := appliedRun()
-	run.files[edits.RecordFile] = raw("lost\n")
-	if !tripped(func() { run.wantStep(opApply, before) }) {
-		t.Fatal("a record that lost its lines was not noticed")
-	}
-}
-
-func TestAntiPropertyNoticesADoubledTurn(t *testing.T) {
-	run, _ := appliedRun()
-	if tripped(run.wantTurnsOnce) {
-		t.Fatal("a record with each turn once was reported broken")
-	}
-	lines := run.lines()
-	last := lines[len(lines)-1]
-	run.files[edits.RecordFile] = append(run.files[edits.RecordFile],
-		append(slices.Clone(last), '\n')...)
-	if !tripped(run.wantTurnsOnce) {
-		t.Fatal("a turn recorded twice was not noticed")
-	}
-}
-
-func TestAntiPropertyNoticesAWriteToTheRecord(t *testing.T) {
-	run := newLife(tripwire{})
-	if tripped(func() { _ = run.write(edits.SceneFile, raw("x")) }) {
-		t.Fatal("a write to the scene file was reported broken")
-	}
-	if !tripped(func() { _ = run.write(edits.RecordFile, raw("x")) }) {
-		t.Fatal("a write to the record was not noticed")
-	}
-}
-
-func TestAntiPropertyNoticesAnUnexpectedRefusal(t *testing.T) {
-	run := newLife(tripwire{})
-	if tripped(func() { run.expectError(nil, false) }) {
-		t.Fatal("a Keep that went through was reported broken")
-	}
-	if !tripped(func() { run.expectError(nil, true) }) {
-		t.Fatal("a Keep that should have been refused was not noticed")
+	run.redo()
+	if got := run.files[edits.SceneFile]; !bytes.Equal(got, applied) {
+		t.Errorf("after Redo the scene file is %q, want %q", got, applied)
 	}
 }

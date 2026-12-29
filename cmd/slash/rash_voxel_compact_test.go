@@ -19,6 +19,11 @@ const testCompactVoxels = `{"palette":[[200,40,30],[28,80,220]],"solids":[
   {"op":"cut","shape":"box","center":[-3,-2,1],"size":[2,2,2]}
 ]}`
 
+// TestCompactVoxelSolidsCompileToNativeCarve
+//
+//	tests: readGenericVoxelDesign, compactVoxelPlan.native, compactVoxelPlan.canvas, compactSolid.native
+//	behaviour: compact solids compile to a native carve spec and a palette grid with the cut removed
+//	added: 2026-12-09
 func TestCompactVoxelSolidsCompileToNativeCarve(t *testing.T) {
 	raw, file, err := readGenericVoxelDesign("```json\n" + testCompactVoxels + "\n```")
 	if err != nil {
@@ -52,7 +57,15 @@ func TestCompactVoxelSolidsCompileToNativeCarve(t *testing.T) {
 	}
 }
 
+// TestCompactVoxelSolidsRefuseInvalidOrInvisiblePaint
+//
+//	tests: readGenericVoxelDesign, compactVoxelPlan.native, compactSolid.native
+//	behaviour: bad sizes, shapes, colours, paints and unknown members each refuse with their reason
+//	added: 2026-12-09
+//	anti-test of: TestCompactVoxelSolidsCompileToNativeCarve
 func TestCompactVoxelSolidsRefuseInvalidOrInvisiblePaint(t *testing.T) {
+	// A broken implementation that compiles whatever solids it is given
+	// passes the compile test, whose solids are valid, and fails here.
 	cases := []struct{ was, now, want string }{
 		{`[6,6,2]`, `[65,6,2]`, `at most 64`},
 		{`[6,6,2]`, `[0,6,2]`, `strictly positive`},
@@ -75,6 +88,11 @@ func TestCompactVoxelSolidsRefuseInvalidOrInvisiblePaint(t *testing.T) {
 	}
 }
 
+// TestGenericVoxelSketchUsesTheCompactPromptAndRetainsNativeYAML
+//
+//	tests: rashSession.sketchVoxels, readGenericVoxelDesign, rashSession.saveVoxelFiles
+//	behaviour: a general voxel request is sent the compact prompt and saved as native carve YAML
+//	added: 2026-12-09
 func TestGenericVoxelSketchUsesTheCompactPromptAndRetainsNativeYAML(t *testing.T) {
 	chat, model, drawer, messages := opened(t)
 	asked := request{words: "A small colorful voxel sculpture"}
@@ -102,7 +120,15 @@ func TestGenericVoxelSketchUsesTheCompactPromptAndRetainsNativeYAML(t *testing.T
 	wants(t, messages.String(), "Carved 6 × 6 × 4")
 }
 
+// TestGenericVoxelSketchKeepsNativeCarveAndRepairProtocol
+//
+//	tests: rashSession.sketchVoxels, readGenericVoxelDesign
+//	behaviour: a request that asks for native carve YAML keeps that prompt and is repaired once
+//	added: 2026-12-09
+//	anti-test of: TestGenericVoxelSketchUsesTheCompactPromptAndRetainsNativeYAML
 func TestGenericVoxelSketchKeepsNativeCarveAndRepairProtocol(t *testing.T) {
+	// A broken implementation that always sends the compact prompt
+	// passes the compact test and sends the wrong instruction here.
 	chat, model, drawer, _ := opened(t)
 	asked := request{words: "A voxel boulder using native carve YAML"}
 	model.EXPECT().Complete(gomock.Any(), carveInstruction, asked.words).Return("invalid", nil)
@@ -118,6 +144,11 @@ func TestGenericVoxelSketchKeepsNativeCarveAndRepairProtocol(t *testing.T) {
 	}
 }
 
+// TestGenericVoxelDecoderStillAcceptsNativeYAML
+//
+//	tests: readGenericVoxelDesign
+//	behaviour: native carve YAML passes through the generic decoder with its text unchanged
+//	added: 2026-12-09
 func TestGenericVoxelDecoderStillAcceptsNativeYAML(t *testing.T) {
 	text, file, err := readGenericVoxelDesign(testVoxelBlock)
 	if err != nil || string(text) != testVoxelBlock || len(file.Models) != 1 {
@@ -125,6 +156,11 @@ func TestGenericVoxelDecoderStillAcceptsNativeYAML(t *testing.T) {
 	}
 }
 
+// TestVoxelStaircaseRequestsRepairBeforeADraftIsDrawn
+//
+//	tests: validateVoxelStairs, voxelStairsHint, rashSession.sketchVoxels
+//	behaviour: a draft that is not a continuous staircase is sent back once before anything is drawn
+//	added: 2026-12-09
 func TestVoxelStaircaseRequestsRepairBeforeADraftIsDrawn(t *testing.T) {
 	chat, model, drawer, _ := opened(t)
 	asked := request{words: "Make a voxel staircase using native carve YAML"}
@@ -147,7 +183,15 @@ ops:
 	}
 }
 
+// TestVoxelStaircaseBuildsTheLocalModelsTreads
+//
+//	tests: readVoxelTreads, carveVoxelTreads, rashSession.sketchVoxels
+//	behaviour: a staircase request with colored steps is built from the model's treads in one call
+//	added: 2026-12-09
+//	anti-test of: TestVoxelStaircaseRequestsRepairBeforeADraftIsDrawn
 func TestVoxelStaircaseBuildsTheLocalModelsTreads(t *testing.T) {
+	// A broken implementation that always asks for a repair passes the
+	// repair test and calls the model twice here.
 	chat, model, drawer, _ := opened(t)
 	asked := request{words: "Make a voxel staircase with three colored steps"}
 	model.EXPECT().Complete(gomock.Any(), voxelTreadsInstruction, asked.words).Return(

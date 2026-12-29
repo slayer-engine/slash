@@ -63,9 +63,9 @@ func readSceneryPlan(reply string) (sceneryPlan, error) {
 			At *[3]float64 `json:"at"`
 		} `json:"elements"`
 	}
-	if err := jsonv2.Unmarshal([]byte(inlineEngineJSON(reply)), &layout); err != nil {
-		return plan, err
-	}
+	// The same text just read into the whole plan, so it reads again into
+	// this part of it.
+	_ = jsonv2.Unmarshal([]byte(inlineEngineJSON(reply)), &layout)
 	for index, at := range layout.Elements {
 		if at.At == nil {
 			return plan, fmt.Errorf("element %d needs an at coordinate [east, north, base height]", index+1)

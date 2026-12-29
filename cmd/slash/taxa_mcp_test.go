@@ -12,6 +12,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// TestRashCallsTaxaOverMCP
+//
+//	tests: newTaxaMCP, takeToolCommand
+//	behaviour: rash lists, searches, inspects and places taxa over streamable HTTP
+//	added: 2026-12-09
 func TestRashCallsTaxaOverMCP(t *testing.T) {
 	catalog := newTaxaMCP()
 	server := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
@@ -57,6 +62,11 @@ func TestRashCallsTaxaOverMCP(t *testing.T) {
 	}
 }
 
+// TestRashCallsMCPOverSSE
+//
+//	tests: newTaxaMCP, takeToolCommand
+//	behaviour: rash reaches the taxa server over server-sent events when told to
+//	added: 2026-12-09
 func TestRashCallsMCPOverSSE(t *testing.T) {
 	catalog := newTaxaMCP()
 	server := httptest.NewServer(mcp.NewSSEHandler(func(*http.Request) *mcp.Server {

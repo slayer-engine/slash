@@ -133,10 +133,10 @@ func (loop *rashLoop) proposeSubjectFrame(ctx context.Context, words string, ask
 		return err
 	}
 	record := filepath.Join(loop.folder, fmt.Sprintf("full-frame-%d.json", loop.shows+1))
-	raw, err := json.MarshalIndent(receipt, "", "  ")
-	if err != nil {
-		return err
-	}
+	// Marshal cannot fail here. A non-finite extent is refused before the
+	// receipt, a non-finite margin is set aside as behind the eye, and the
+	// set reader refuses a scene that writes a non-finite number.
+	raw, _ := json.MarshalIndent(receipt, "", "  ")
 	if err := os.WriteFile(record, append(raw, '\n'), fileMode); err != nil {
 		return err
 	}
@@ -239,9 +239,7 @@ func placedFrameCorners(scene set.Set, source *setdoc.Document, thing set.Thing)
 	if err != nil || manufacture.Deforms(kind) {
 		return nil, fmt.Errorf("%s has no verified static native bounds for framing", thing.Name())
 	}
-	seed := int(thing.Seed())
-	sowed := manufacture.Sow(placement.Seed(scene.Seed(), seed))
-	box, err := manufacture.ExtentOf(kind, sowed)
+	box, err := kindExtents.Extent(kind, scene.Seed(), int(thing.Seed()))
 	if err != nil || !finiteFrameBox(box) {
 		return nil, fmt.Errorf("%s has no finite native extent for framing", thing.Name())
 	}
@@ -346,7 +344,7 @@ func subjectFrameWide(raster nativeRaster) float64 {
 // fitSubjectFrame finds and validates a camera edit that fits the subject as requested.
 func fitSubjectFrame(source *setdoc.Document, ask subjectFrameRequest) (*setdoc.Document, subjectFrameReceipt, error) {
 	var receipt subjectFrameReceipt
-	scene, err := set.Read(source.Name(), source.Bytes())
+	scene, err := setReader.Read(source.Name(), source.Bytes())
 	if err != nil {
 		return nil, receipt, err
 	}
@@ -426,7 +424,7 @@ func fitSubjectFrame(source *setdoc.Document, ask subjectFrameRequest) (*setdoc.
 			return nil, receipt, fmt.Errorf("the subject envelope crosses the eye or camera plane. Choose a camera farther back")
 		}
 		wider := 2 * math.Atan(chosen.view.horizontal*(1-2*chosen.margin)/(1-2*subjectFramePadding)) / maths.Degree
-		shot, _ := scene.Shot(name, func(string) (maths.Vec, bool) { return maths.Vec{}, false })
+		shot, _ := scene.Shot(name, framingWhere)
 		if _, optics := shot.Optics(); ask.fixedLens || optics || !ask.widen {
 			return nil, receipt, fmt.Errorf("the preserved lens cannot fit the full envelope here. A %.1f° horizontal view at this eye could fit. Choose a camera farther back or say widen the lens if needed for a conventional pinhole", wider)
 		}
@@ -443,7 +441,7 @@ func fitSubjectFrame(source *setdoc.Document, ask subjectFrameRequest) (*setdoc.
 	if err != nil || !slices.Equal(actualChanges, allowed) {
 		return nil, receipt, fmt.Errorf("the proposed framing changes more than the active camera aim or field width")
 	}
-	checked, err := set.Read(candidate.Name(), candidate.Bytes())
+	checked, err := setReader.Read(candidate.Name(), candidate.Bytes())
 	if err != nil {
 		return nil, receipt, err
 	}
@@ -455,6 +453,10 @@ func fitSubjectFrame(source *setdoc.Document, ask subjectFrameRequest) (*setdoc.
 	receipt.AfterWide, receipt.Changed = subjectFrameWide(*next), actualChanges
 	return candidate, receipt, nil
 }
+
+// framingWhere is the place of a named thing for a camera that follows one.
+// Measured framing takes only a static camera, so it knows no thing's place.
+func framingWhere(string) (maths.Vec, bool) { return maths.Vec{}, false }
 
 type frameAim struct {
 	view      nativeRaster

@@ -1,6 +1,7 @@
 package bodyratio
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -16,8 +17,9 @@ const (
 	// float64 may fall either side.
 	margin = 1e-6
 
-	// largestByte bounds the bytes drawn for a reply.
-	largestByte = 255
+	// junkPattern is one to four visible characters, none of them
+	// space, so that text after a complete reply is never blank.
+	junkPattern = `[a-z0-9{}\[\],:"]{1,4}`
 
 	// replyLimit bounds the value drawn for a round trip.
 	replyLimit = 1e6
@@ -80,8 +82,11 @@ func changedFrom(t reporter, before, after *setdoc.Document) []string {
 	return paths
 }
 
-// TestPropertyResolveIsDeterministic checks one document and one edit
-// give equal bytes, or the same refusal, every time.
+// TestPropertyResolveIsDeterministic
+//
+//	tests: Editor.Resolve
+//	behaviour: one document and one edit give equal bytes, or the same refusal text, every time
+//	added: 2026-12-09
 func TestPropertyResolveIsDeterministic(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		field, operation, value := drawEdit(t)
@@ -91,7 +96,7 @@ func TestPropertyResolveIsDeterministic(t *testing.T) {
 		action := mustParse(t, state, reply)
 		one, onePaths, oneErr := NewEditor().Resolve(document, action)
 		two, twoPaths, twoErr := NewEditor().Resolve(document, action)
-		if (oneErr == nil) != (twoErr == nil) ||
+		if fmt.Sprint(oneErr) != fmt.Sprint(twoErr) ||
 			!slices.Equal(onePaths, twoPaths) {
 			t.Fatalf("two runs of %s disagreed", reply)
 		}
@@ -101,8 +106,11 @@ func TestPropertyResolveIsDeterministic(t *testing.T) {
 	})
 }
 
-// TestPropertyResolveChangesOnlyItsPath checks a resolved document
-// differs from its source at most at the one path returned.
+// TestPropertyResolveChangesOnlyItsPath
+//
+//	tests: Editor.Resolve
+//	behaviour: a resolved document differs from its source at most at the one path returned
+//	added: 2026-12-09
 func TestPropertyResolveChangesOnlyItsPath(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		field, operation, value := drawEdit(t)
@@ -123,8 +131,11 @@ func TestPropertyResolveChangesOnlyItsPath(t *testing.T) {
 	})
 }
 
-// TestPropertySetInsideTheRangeReadsBack checks a set to any value in
-// the range is written as that value.
+// TestPropertySetInsideTheRangeReadsBack
+//
+//	tests: Editor.Resolve
+//	behaviour: a set to any value inside the range is written as exactly that value
+//	added: 2026-12-09
 func TestPropertySetInsideTheRangeReadsBack(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		field := rapid.SampledFrom(wireNames()).Draw(t, "field")
@@ -137,8 +148,12 @@ func TestPropertySetInsideTheRangeReadsBack(t *testing.T) {
 	})
 }
 
-// TestPropertyOutsideTheRangeIsRefused checks a result outside the
-// range is refused and nothing is written, and a result inside is not.
+// TestPropertyOutsideTheRangeIsRefused
+//
+//	tests: Editor.Resolve
+//	behaviour: a result outside the range is refused with nothing written, and one inside is not
+//	added: 2026-12-09
+//	anti-test of: TestPropertySetInsideTheRangeReadsBack
 func TestPropertyOutsideTheRangeIsRefused(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		field, operation, value := drawEdit(t)
@@ -164,8 +179,11 @@ func TestPropertyOutsideTheRangeIsRefused(t *testing.T) {
 	})
 }
 
-// TestPropertyParseRoundTrips checks an accepted edit's own JSON is
-// accepted as the same edit.
+// TestPropertyParseRoundTrips
+//
+//	tests: Editor.Parse, Edit.JSON, Edit.Line
+//	behaviour: an accepted edit's own JSON is accepted again as the same edit
+//	added: 2026-12-09
 func TestPropertyParseRoundTrips(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		field := rapid.SampledFrom(wireNames()).Draw(t, "field")
@@ -181,14 +199,24 @@ func TestPropertyParseRoundTrips(t *testing.T) {
 	})
 }
 
-// TestPropertyParseNeverGivesBoth checks any bytes give an action and
-// no error, or no action and a refusal.
-func TestPropertyParseNeverGivesBoth(t *testing.T) {
+// TestPropertyParseRefusesAReplyWithJunkAfterIt
+//
+//	tests: Editor.Parse
+//	behaviour: an edit that is accepted is refused, with no action, once any other text follows it
+//	added: 2026-12-09
+//	anti-test of: TestPropertyParseRoundTrips
+func TestPropertyParseRefusesAReplyWithJunkAfterIt(t *testing.T) {
+	// A Parse that accepts every reply passes the round trip, which
+	// feeds it only edits it accepted, and accepts the junk here.
 	rapid.Check(t, func(t *rapid.T) {
-		reply := rapid.SliceOf(rapid.ByteRange(0, largestByte)).Draw(t, "reply")
+		field := rapid.SampledFrom(wireNames()).Draw(t, "field")
+		operation := rapid.SampledFrom(operations()).Draw(t, "op")
+		value := rapid.Float64Range(-replyLimit, replyLimit).Draw(t, "value")
+		junk := rapid.StringMatching(junkPattern).Draw(t, "junk")
 		state := mustCut(t, loadScene(t))
-		action, err := NewEditor().Parse(reply, state)
-		if (action == nil) == (err == nil) {
+		reply := replyFor(field, operation, value) + junk
+		action, err := NewEditor().Parse([]byte(reply), state)
+		if err == nil || action != nil {
 			t.Fatalf("%q gave %v and %v", reply, action, err)
 		}
 	})

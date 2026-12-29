@@ -19,6 +19,11 @@ outputs:
   raw: prior.pfm
 `
 
+// TestSlashPreviewUsesFreshPathsAndBoundedDimensions
+//
+//	tests: renderSource.prepare, renderSource.previewFlags
+//	behaviour: a preview gets a fresh output path, a bounded size and none of the authored paths
+//	added: 2026-12-09
 func TestSlashPreviewUsesFreshPathsAndBoundedDimensions(t *testing.T) {
 	folder := t.TempDir()
 	file := filepath.Join(folder, "source.yaml")
@@ -41,6 +46,12 @@ func TestSlashPreviewUsesFreshPathsAndBoundedDimensions(t *testing.T) {
 	}
 }
 
+// TestSlashFinalPreservesAuthoredQualityAndMovesAllOutputs
+//
+//	tests: renderSource.prepare, renderSource.relocate
+//	behaviour: a final keeps the authored quality and moves every output, where a preview shrinks
+//	added: 2026-12-09
+//	anti-test of: TestSlashPreviewUsesFreshPathsAndBoundedDimensions
 func TestSlashFinalPreservesAuthoredQualityAndMovesAllOutputs(t *testing.T) {
 	folder := t.TempDir()
 	put(t, folder, "source.yaml", strings.Replace(slashCheckJob, "renderer: cpu", "renderer: gpu-native", 1))
@@ -61,6 +72,11 @@ func TestSlashFinalPreservesAuthoredQualityAndMovesAllOutputs(t *testing.T) {
 	}
 }
 
+// TestSlashRenderRefusesAnInvalidDocumentBeforeMakingARequest
+//
+//	tests: readRenderSource
+//	behaviour: a document that is not valid YAML is refused before any request is made
+//	added: 2026-12-09
 func TestSlashRenderRefusesAnInvalidDocumentBeforeMakingARequest(t *testing.T) {
 	folder := t.TempDir()
 	put(t, folder, "source.yaml", "this is: [")
@@ -69,6 +85,11 @@ func TestSlashRenderRefusesAnInvalidDocumentBeforeMakingARequest(t *testing.T) {
 	}
 }
 
+// TestSlashRenderPinsSetAndRelativeProfileFromTheJobDirectory
+//
+//	tests: renderSource.renderInputs
+//	behaviour: the set and its relative profile are fingerprinted from the job's own folder
+//	added: 2026-12-09
 func TestSlashRenderPinsSetAndRelativeProfileFromTheJobDirectory(t *testing.T) {
 	root := t.TempDir()
 	const setFixture = "hatz-standing.yaml"
@@ -95,6 +116,11 @@ func TestSlashRenderPinsSetAndRelativeProfileFromTheJobDirectory(t *testing.T) {
 	}
 }
 
+// TestSlashRenderStatusSelectsOnlyTheRequestedJob
+//
+//	tests: receiptFor
+//	behaviour: status picks the requested job and refuses a job that is not in the ledger
+//	added: 2026-12-09
 func TestSlashRenderStatusSelectsOnlyTheRequestedJob(t *testing.T) {
 	const rows = `{"jobs":[{"sequence":1,"state":"succeeded"},{"sequence":2,"state":"failed","result":{"reason":"stale"}}]}`
 	status, err := receiptFor([]byte(rows), 2)

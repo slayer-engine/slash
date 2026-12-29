@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -54,11 +53,11 @@ func (inside *shell) sketchWorkshop(ctx context.Context, here interp.HandlerCont
 	if err != nil {
 		return true, err
 	}
-	choices, err := json.MarshalIndent(created.plan, "", "  ")
+	choices, err := receiptDisk.MarshalIndent(created.plan, "", "  ")
 	if err != nil {
 		return true, err
 	}
-	receipt, err := json.MarshalIndent(struct {
+	receipt, err := receiptDisk.MarshalIndent(struct {
 		Brief string `json:"brief"`
 		Model string `json:"model"`
 		Reply string `json:"raw_model_reply"`

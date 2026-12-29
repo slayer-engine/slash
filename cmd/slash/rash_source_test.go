@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+// TestRashWorkingSetKeepsRelativeSidecarsFromOriginal
+//
+//	tests: rememberSource, newWorkingDocument, readRenderSource
+//	behaviour: a working copy with its source record resolves relative sidecars from the original
+//	added: 2026-12-09
 func TestRashWorkingSetKeepsRelativeSidecarsFromOriginal(t *testing.T) {
 	root := t.TempDir()
 	original := filepath.Join(root, "authoring", "hatz-standing.yaml")
@@ -48,6 +53,12 @@ func TestRashWorkingSetKeepsRelativeSidecarsFromOriginal(t *testing.T) {
 	}
 }
 
+// TestRashRefusesInvalidSourceMetadata
+//
+//	tests: workingSource
+//	behaviour: a relative source record is refused and an ordinary file is not given one
+//	added: 2026-12-09
+//	anti-test of: TestRashWorkingSetKeepsRelativeSidecarsFromOriginal
 func TestRashRefusesInvalidSourceMetadata(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, sourceRecord, `"../../another.yaml"`)

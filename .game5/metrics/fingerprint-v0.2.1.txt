@@ -1,0 +1,36 @@
+fingerprint 2
+commit e9227b4d2242f43794484dcbf96d9983959bac92
+tree b78f34fcc2f431476a9a4e9b6c9fc700b2037e23
+dirty false
+package cmd/slash code 26682 tests 52303 statements 11138 covered 11137 coverage 100.0 declared 1855 packages-passed 1
+package cmd/slash/codebase code 527 tests 831 statements 235 covered 235 coverage 100.0 declared 34 packages-passed 1
+package cmd/slash/incoming code 681 tests 1044 statements 231 covered 231 coverage 100.0 declared 34 packages-passed 1
+package cmd/slash/incoming/mocks code 220 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package cmd/slash/mocks code 146 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/check code 322 tests 1519 statements 69 covered 69 coverage 100.0 declared 52 packages-passed 1
+package rash/check/mocks code 93 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/contract code 90 tests 379 statements 10 covered 10 coverage 100.0 declared 16 packages-passed 1
+package rash/contract/bodyratio code 482 tests 1503 statements 147 covered 147 coverage 100.0 declared 58 packages-passed 1
+package rash/contract/camerafilm code 248 tests 617 statements 91 covered 91 coverage 100.0 declared 30 packages-passed 1
+package rash/contract/humanpatch code 614 tests 1174 statements 255 covered 255 coverage 100.0 declared 64 packages-passed 1
+package rash/contract/mocks code 211 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/edits code 1051 tests 3882 statements 324 covered 324 coverage 100.0 declared 90 packages-passed 1
+package rash/edits/mocks code 193 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/model code 664 tests 2641 statements 169 covered 169 coverage 100.0 declared 92 packages-passed 1
+package rash/model/mocks code 238 tests 0 statements 0 covered 0 coverage 100.0 declared 0 packages-passed 0
+package rash/setdoc code 667 tests 2059 statements 250 covered 250 coverage 100.0 declared 122 packages-passed 1
+total code 33129 tests 67952 statements 12919 covered 12918 coverage 100.0 declared 2447 packages-passed 11 packages 17
+sha256 5de439f625db9afc025a6bed6cec164e6a83f4a98b860586b0aaee6462b5ba81
+
+unhashed
+timing cmd/slash (sealed)
+timing cmd/slash/codebase (sealed)
+timing cmd/slash/incoming (sealed)
+timing rash/check (sealed)
+timing rash/contract (sealed)
+timing rash/contract/bodyratio (sealed)
+timing rash/contract/camerafilm (sealed)
+timing rash/contract/humanpatch (sealed)
+timing rash/edits (sealed)
+timing rash/model (sealed)
+timing rash/setdoc (sealed)

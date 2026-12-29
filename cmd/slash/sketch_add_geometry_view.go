@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/slayer-engine/manufactory/geom"
 )
@@ -65,29 +67,26 @@ func simpleGeometryView(scene map[string]any) *geometryView {
 	if len(cameras) != 1 {
 		return nil
 	}
-	for name := range cameras {
-		camera := geometryMap(cameras, name)
-		location, orientation := geometryMap(camera, "location"), geometryMap(camera, "orientation")
-		at, atOK := geometryVector(location["at"])
-		target, targetOK := geometryVector(orientation["look_at"])
-		film := geometryMap(scene, "film")
-		wide, wideOK := geometryNumber(film["wide"])
-		width, widthOK := geometryNumber(film["width"])
-		height, heightOK := geometryNumber(film["height"])
-		if len(location) != 1 || len(orientation) != 1 || !atOK || !targetOK ||
-			!wideOK || !widthOK || !heightOK || wide <= 0 || wide >= 180 || width <= 0 || height <= 0 {
-			return nil
-		}
-		forward := target.Sub(at).Normalize()
-		right := forward.Cross(geom.Vec3{0, 0, 1}).Normalize()
-		if right == (geom.Vec3{}) {
-			return nil
-		}
-		horizontal := math.Tan(wide * math.Pi / 360)
-		return &geometryView{at: at, forward: forward, right: right, up: right.Cross(forward),
-			horizontal: horizontal, vertical: horizontal * height / width}
+	camera := geometryMap(cameras, slices.Collect(maps.Keys(cameras))[0])
+	location, orientation := geometryMap(camera, "location"), geometryMap(camera, "orientation")
+	at, atOK := geometryVector(location["at"])
+	target, targetOK := geometryVector(orientation["look_at"])
+	film := geometryMap(scene, "film")
+	wide, wideOK := geometryNumber(film["wide"])
+	width, widthOK := geometryNumber(film["width"])
+	height, heightOK := geometryNumber(film["height"])
+	if len(location) != 1 || len(orientation) != 1 || !atOK || !targetOK ||
+		!wideOK || !widthOK || !heightOK || wide <= 0 || wide >= 180 || width <= 0 || height <= 0 {
+		return nil
 	}
-	return nil
+	forward := target.Sub(at).Normalize()
+	right := forward.Cross(geom.Vec3{0, 0, 1}).Normalize()
+	if right == (geom.Vec3{}) {
+		return nil
+	}
+	horizontal := math.Tan(wide * math.Pi / 360)
+	return &geometryView{at: at, forward: forward, right: right, up: right.Cross(forward),
+		horizontal: horizontal, vertical: horizontal * height / width}
 }
 
 // contains compares the whole sphere with the four perspective side planes.

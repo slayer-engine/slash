@@ -16,7 +16,7 @@ const manufactureLabel = "manufacture"
 // manufactureFolder and testdataFolder are the folders models looks in,
 // and the one it never does.
 const (
-	manufactureFolder = "manufactory/manufacture"
+	manufactureFolder = "manufacture"
 	testdataFolder    = "testdata"
 )
 
@@ -24,7 +24,8 @@ const (
 // that finds them. Each holds a "profiles:" list whose rows say "kind:".
 const profileBooks = "*profiles.yaml"
 
-// models is the manufactory's answer to term. A package answers when its
+// models is the manufactory's answer to term, the manufactory being the
+// module at root. A package answers when its
 // PACKAGE.md title or search terms hold the term, with every kind its
 // profile books hold; or when one of those kinds holds it, with just
 // those.

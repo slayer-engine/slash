@@ -9,6 +9,11 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestTabletopAuthorUsesInlineStudioGeometry
+//
+//	tests: tabletopStudy, compactWorldInstruction
+//	behaviour: a tabletop or product brief takes the inline studio route, and a fixed or outdoor one does not
+//	added: 2026-12-09
 func TestTabletopAuthorUsesInlineStudioGeometry(t *testing.T) {
 	for _, line := range []string{
 		"Make a tabletop still life. Arrange five standing ivory dominoes in a gentle arc around a single amber glass marble.",
@@ -27,6 +32,24 @@ func TestTabletopAuthorUsesInlineStudioGeometry(t *testing.T) {
 	}
 }
 
+// TestATabletopWordIsNeededForTheStudioRoute
+//
+//	tests: tabletopStudy
+//	behaviour: a brief with no tabletop or product words does not take the studio route
+//	added: 2026-12-11
+//	anti-test of: TestTabletopAuthorUsesInlineStudioGeometry
+func TestATabletopWordIsNeededForTheStudioRoute(t *testing.T) {
+	// A route that takes every brief passes the positive and fails here.
+	if tabletopStudy(request{words: "Make a blue sphere over a red cube"}) {
+		t.Error("the studio route took a brief with no tabletop word")
+	}
+}
+
+// TestSceneryFallbackRequiresExhaustedLocalCompilerRefusals
+//
+//	tests: draftVisualPlan, canFallBackToWholeScene
+//	behaviour: only a local author that used every attempt on compiler refusals may fall back to a whole set
+//	added: 2026-12-09
 func TestSceneryFallbackRequiresExhaustedLocalCompilerRefusals(t *testing.T) {
 	chat, model, _, out := opened(t)
 	const brief = "build two towers in a meadow"
@@ -62,7 +85,15 @@ func TestSceneryFallbackRequiresExhaustedLocalCompilerRefusals(t *testing.T) {
 	}
 }
 
+// TestSceneryInferenceFailurePreservesItsError
+//
+//	tests: draftVisualPlan, canFallBackToWholeScene
+//	behaviour: a model call that fails returns its own error, runs no compiler and allows no fallback
+//	added: 2026-12-09
+//	anti-test of: TestSceneryFallbackRequiresExhaustedLocalCompilerRefusals
 func TestSceneryInferenceFailurePreservesItsError(t *testing.T) {
+	// A drafter that turns a transport error into a plan refusal passes
+	// the positive and fails here.
 	chat, model, _, _ := opened(t)
 	want := errors.New("model server disconnected")
 	model.EXPECT().Complete(gomock.Any(), "scenery wire", "brief").Return("", want)
@@ -75,6 +106,11 @@ func TestSceneryInferenceFailurePreservesItsError(t *testing.T) {
 	}
 }
 
+// TestStudioCheckAcceptsNativeStudioAndQuestionsFloatingRow
+//
+//	tests: rashSession.check
+//	behaviour: the native studio passes, a flat row of upright samples is questioned, and suspension is allowed
+//	added: 2026-12-09
 func TestStudioCheckAcceptsNativeStudioAndQuestionsFloatingRow(t *testing.T) {
 	chat := rashSession{}
 	asked := request{words: "Make a tabletop study of an upright glazed sample."}
@@ -103,6 +139,25 @@ func TestStudioCheckAcceptsNativeStudioAndQuestionsFloatingRow(t *testing.T) {
 	}
 }
 
+// TestStudioCheckRefusesTextThatIsNotAnAuthorReply
+//
+//	tests: rashSession.check
+//	behaviour: text that is not an author reply is refused whatever the brief
+//	added: 2026-12-11
+//	anti-test of: TestStudioCheckAcceptsNativeStudioAndQuestionsFloatingRow
+func TestStudioCheckRefusesTextThatIsNotAnAuthorReply(t *testing.T) {
+	// A check that accepts any text passes the positive and fails here.
+	asked := request{words: "Make a tabletop study of an upright glazed sample."}
+	if _, _, err := (rashSession{}).check("this is not a reply", asked); err == nil {
+		t.Error("text that is not a reply was accepted")
+	}
+}
+
+// TestStudioArrangementPlacesModelCountsAndClearAccent
+//
+//	tests: buildStudioArrangement, rashSession.check
+//	behaviour: a proposal's counts become five tiles with pips, a clear accent and a support
+//	added: 2026-12-09
 func TestStudioArrangementPlacesModelCountsAndClearAccent(t *testing.T) {
 	const proposal = `{"name":"small study","groups":[
 {"name":"clear-sample","shape":"sphere","size_mm":[20],"count":1,"layout":"center","rgb":[0.7,0.34,0.08],"glass":true,"pips":false},
@@ -129,5 +184,20 @@ func TestStudioArrangementPlacesModelCountsAndClearAccent(t *testing.T) {
 	materials := world["materials"].(map[string]any)
 	if _, ok := materials["group-2"].(map[string]any)["clear"]; !ok {
 		t.Fatal("glass became an opaque sphere")
+	}
+}
+
+// TestAProposalThatIsNotJSONBuildsNoArrangement
+//
+//	tests: buildStudioArrangement
+//	behaviour: a proposal that is not a JSON object is refused and builds no arrangement
+//	added: 2026-12-11
+//	anti-test of: TestStudioArrangementPlacesModelCountsAndClearAccent
+func TestAProposalThatIsNotJSONBuildsNoArrangement(t *testing.T) {
+	// A builder that makes an empty studio from any text passes the
+	// positive and fails here.
+	reply, err := buildStudioArrangement("five tiles and a sphere")
+	if err == nil || reply != "" {
+		t.Errorf("got %q, %v", reply, err)
 	}
 }

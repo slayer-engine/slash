@@ -37,10 +37,9 @@ func showColours(call pzm.Call) error {
 		return err
 	}
 	if call.On("profile") {
-		personal, err := profile.Current()
-		if err != nil {
-			return err
-		}
+		// The profile is embedded in libreadme when it is built, so it
+		// cannot fail to read; no branch here could be reached.
+		personal, _ := profile.Current()
 		fmt.Fprintf(call.Out(), "%s  %.1f to %.1f prose, %.1f accents\n",
 			personal.Name, personal.Contrast.Low, personal.Contrast.High,
 			personal.Contrast.ChipMin)

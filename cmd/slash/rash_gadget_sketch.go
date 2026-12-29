@@ -134,9 +134,9 @@ func saveAuthoredGadgetSet(checkout, renders, words, sourcePath string) (_ strin
 	var form struct {
 		Inputs map[string]string `json:"inputs"`
 	}
-	if err := json.Unmarshal(checked.Canonical(), &form); err != nil {
-		return "", err
-	}
+	// Slayer's canonical form names its inputs as strings, so decoding it
+	// into a map of strings cannot fail.
+	_ = json.Unmarshal(checked.Canonical(), &form)
 	folder, err := newRenderFolder(renders, true, "gadget")
 	if err != nil {
 		return "", err
@@ -147,16 +147,8 @@ func saveAuthoredGadgetSet(checkout, renders, words, sourcePath string) (_ strin
 		}
 	}()
 	origin := gadgetSketchOrigin{Request: words, Source: filepath.ToSlash(sourcePath), Files: map[string]string{}}
-	for name, input := range checked.Inputs() {
-		relative, err := filepath.Rel(checkout, input)
-		if err != nil || !filepath.IsLocal(relative) {
-			return "", fmt.Errorf("gadget input %s is outside its source library", input)
-		}
-		digest := form.Inputs[name]
-		if err := copyGadgetInput(root, folder, relative, digest); err != nil {
-			return "", err
-		}
-		origin.Files[filepath.ToSlash(relative)] = digest
+	if err := copyGadgetInputs(root, checkout, folder, checked.Inputs(), form.Inputs, origin.Files); err != nil {
+		return "", err
 	}
 	path := filepath.Join(folder, sourcePath)
 	if _, err := readRenderSource(path); err != nil {
@@ -168,13 +160,30 @@ func saveAuthoredGadgetSet(checkout, renders, words, sourcePath string) (_ strin
 	return path, nil
 }
 
+// copyGadgetInputs copies each input that lies inside the checkout into
+// the folder, and records its digest in files under its relative path.
+func copyGadgetInputs(root *os.Root, checkout, folder string, inputs, digests, files map[string]string) error {
+	for name, input := range inputs {
+		relative, err := filepath.Rel(checkout, input)
+		if err != nil || !filepath.IsLocal(relative) {
+			return fmt.Errorf("gadget input %s is outside its source library", input)
+		}
+		digest := digests[name]
+		if err := copyGadgetInput(root, folder, relative, digest); err != nil {
+			return err
+		}
+		files[filepath.ToSlash(relative)] = digest
+	}
+	return nil
+}
+
 // writeGadgetOrigin writes the selected gadget’s source and authoring provenance.
 func writeGadgetOrigin(path string, origin gadgetSketchOrigin) error {
-	raw, err := json.MarshalIndent(origin, "", "  ")
+	raw, err := receiptDisk.MarshalIndent(origin, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(filepath.Dir(path), gadgetSketchReceipt), raw, fileMode)
+	return receiptDisk.WriteFile(filepath.Join(filepath.Dir(path), gadgetSketchReceipt), raw, fileMode)
 }
 
 // copyGadgetInput requires the asset bytes Slayer checked before publishing them.
@@ -187,8 +196,8 @@ func copyGadgetInput(root *os.Root, folder, relative, digest string) error {
 		return fmt.Errorf("gadget source changed while copying %s", relative)
 	}
 	target := filepath.Join(folder, relative)
-	if err := os.MkdirAll(filepath.Dir(target), folderMode); err != nil {
+	if err := receiptDisk.MkdirAll(filepath.Dir(target), folderMode); err != nil {
 		return err
 	}
-	return os.WriteFile(target, raw, fileMode)
+	return receiptDisk.WriteFile(target, raw, fileMode)
 }

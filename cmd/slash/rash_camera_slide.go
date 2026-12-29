@@ -12,7 +12,6 @@ import (
 
 	"github.com/slayer-engine/scrith/maths"
 	"github.com/slayer-engine/slash/rash/setdoc"
-	"github.com/slayer-engine/slayer/set"
 )
 
 var cameraSlideWords = regexp.MustCompile(`(?i)^(?:move|slide|shift) (?:the )?camera (?:by )?(` + machineNumber + `) *(?:m|metres?|meters?) (?:to the )?(left|right)$`)
@@ -69,7 +68,7 @@ func (loop *rashLoop) proposeCameraSlide(ctx context.Context, words string, dist
 // Slide in the horizontal plane of the current view. Move its target by
 // the same offset so a later framing request can adjust aim independently.
 func slideCamera(source *setdoc.Document, distance float64, direction string) (*setdoc.Document, string, error) {
-	scene, err := set.Read(source.Name(), source.Bytes())
+	scene, err := setReader.Read(source.Name(), source.Bytes())
 	if err != nil {
 		return nil, "", err
 	}
@@ -111,7 +110,7 @@ func slideCamera(source *setdoc.Document, distance float64, direction string) (*
 	if err != nil || !slices.Equal(changes, []string{at.String(), focus.String()}) {
 		return nil, "", fmt.Errorf("the slide could not stay within the active camera's eye and target")
 	}
-	checked, err := set.Read(candidate.Name(), candidate.Bytes())
+	checked, err := setReader.Read(candidate.Name(), candidate.Bytes())
 	if err != nil {
 		return nil, "", err
 	}

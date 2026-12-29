@@ -66,17 +66,47 @@ func (loop *rashLoop) startNewSketch(ctx context.Context, line string) bool {
 	return true
 }
 
+// artistSteps are the two things a new artist sketch asks of the shell: to
+// run the sketch verb, and to open the set it made. It is an interface so a
+// test starts no workflow and opens no session.
+type artistSteps interface {
+	// Sketch runs the sketch verb with args in the context here.
+	Sketch(ctx context.Context, here interp.HandlerContext, args []string) error
+	// Open opens a loop over the scene named in options.
+	Open(ctx context.Context, here interp.HandlerContext,
+		options *loopOptions) (*rashLoop, error)
+}
+
+// shellSteps are the steps of a real shell.
+type shellSteps struct{ inside *shell }
+
+// Sketch runs the shell's workflow.
+func (steps shellSteps) Sketch(ctx context.Context, here interp.HandlerContext, args []string) error {
+	return steps.inside.runWorkflow(ctx, here, args)
+}
+
+// Open opens the shell's loop.
+func (steps shellSteps) Open(ctx context.Context, here interp.HandlerContext,
+	options *loopOptions) (*rashLoop, error) {
+	return steps.inside.openLoop(ctx, here, options)
+}
+
+// artistStepsOf gives the steps of a shell. A test swaps in a generated
+// mock and puts this one back when it ends.
+var artistStepsOf = func(inside *shell) artistSteps { return shellSteps{inside} }
+
 // newArtistSketch uses the normal local sketch verb and opens its emitted set.
 func (inside *shell) newArtistSketch(ctx context.Context, here interp.HandlerContext, words string) (*rashLoop, error) {
 	var dest bytes.Buffer
 	sketch := here
 	sketch.Stdin, sketch.Stdout, sketch.Stderr = strings.NewReader(""), &dest, here.Stdout
-	if err := inside.runWorkflow(ctx, sketch, []string{sketchCommand, "--provider", "local", "--", words}); err != nil {
+	steps := artistStepsOf(inside)
+	if err := steps.Sketch(ctx, sketch, []string{sketchCommand, "--provider", "local", "--", words}); err != nil {
 		return nil, err
 	}
 	path := strings.TrimSpace(dest.String())
 	if !filepath.IsAbs(path) {
 		return nil, fmt.Errorf("the sketch did not return a working set path")
 	}
-	return inside.openLoop(ctx, here, &loopOptions{scene: path})
+	return steps.Open(ctx, here, &loopOptions{scene: path})
 }

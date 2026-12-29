@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,11 @@ import (
 	"mvdan.cc/sh/v3/interp"
 )
 
+// TestAuthorOptionsChooseLocalOrOneExplicitProvider
+//
+//	tests: parseAuthorOptions, explicitAuthorOptions, authorProse, spellsProvider
+//	behaviour: prose stays local and an explicit provider flag is read, keeping the words after it
+//	added: 2026-12-09
 func TestAuthorOptionsChooseLocalOrOneExplicitProvider(t *testing.T) {
 	for _, item := range []struct {
 		args  []string
@@ -40,7 +46,15 @@ func TestAuthorOptionsChooseLocalOrOneExplicitProvider(t *testing.T) {
 	}
 }
 
+// TestAuthorOptionsRejectMissingUnknownAndRepeatedProviders
+//
+//	tests: parseAuthorOptions, readAuthorProvider
+//	behaviour: a missing, unknown or repeated provider, or a stray flag, is refused
+//	added: 2026-12-09
+//	anti-test of: TestAuthorOptionsChooseLocalOrOneExplicitProvider
 func TestAuthorOptionsRejectMissingUnknownAndRepeatedProviders(t *testing.T) {
+	// A parser that took the word after the flag as the provider whatever
+	// it is passes the positive and accepts every row here.
 	for _, args := range [][]string{
 		{"--provider"}, {"--provider="}, {"--provider", "other"},
 		{"--provider", "openai", "--provider", "local"},
@@ -54,6 +68,11 @@ func TestAuthorOptionsRejectMissingUnknownAndRepeatedProviders(t *testing.T) {
 	}
 }
 
+// TestAuthorTargetUsesCrushForLocalEvenWithCloudConfigured
+//
+//	tests: authorTarget
+//	behaviour: the local provider reads its Crush file though cloud models are configured
+//	added: 2026-12-09
 func TestAuthorTargetUsesCrushForLocalEvenWithCloudConfigured(t *testing.T) {
 	absent := filepath.Join(t.TempDir(), "crush.unused")
 	found, err := authorTarget(t.TempDir(), rashLocal, slayerconfig.Settings{
@@ -76,6 +95,11 @@ func TestAuthorTargetUsesCrushForLocalEvenWithCloudConfigured(t *testing.T) {
 	}
 }
 
+// TestCloudRequestBoundsItsInputWithoutMakingARequest
+//
+//	tests: httpModeller.Complete, cloudRequest
+//	behaviour: a cloud request over the byte limit is refused before anything is sent
+//	added: 2026-12-09
 func TestCloudRequestBoundsItsInputWithoutMakingARequest(t *testing.T) {
 	t.Setenv(openAIKey, "fixture-openai")
 	target := rashTarget{service: rashOpenAI, model: "fixture"}
@@ -90,6 +114,11 @@ func TestCloudRequestBoundsItsInputWithoutMakingARequest(t *testing.T) {
 	}
 }
 
+// TestCloudStatusOmitsTheProvidersResponseBody
+//
+//	tests: httpModeller.readReply
+//	behaviour: a cloud failure says its HTTP status and never the response body
+//	added: 2026-12-09
 func TestCloudStatusOmitsTheProvidersResponseBody(t *testing.T) {
 	chat := newModeller(rashTarget{service: rashOpenAI})
 	reply := &http.Response{StatusCode: 429,
@@ -101,7 +130,15 @@ func TestCloudStatusOmitsTheProvidersResponseBody(t *testing.T) {
 	}
 }
 
+// TestAuthorTargetRefusesCloudWithoutConfigAndCredential
+//
+//	tests: authorTarget, cloudTarget
+//	behaviour: a cloud provider is refused without its model setting and then without its key
+//	added: 2026-12-09
+//	anti-test of: TestAuthorTargetUsesCrushForLocalEvenWithCloudConfigured
 func TestAuthorTargetRefusesCloudWithoutConfigAndCredential(t *testing.T) {
+	// An authorTarget that ignored the provider and always built the local
+	// target passes the positive and does not refuse here.
 	t.Setenv("OPENAI_API_KEY", "")
 	for _, item := range []struct {
 		settings slayerconfig.Settings
@@ -117,6 +154,11 @@ func TestAuthorTargetRefusesCloudWithoutConfigAndCredential(t *testing.T) {
 	}
 }
 
+// TestStandaloneAuthoringUsesOllamaWithoutCrush
+//
+//	tests: selectLocalModel, authorTarget
+//	behaviour: with no Crush file the local target is Ollama's default or the configured model
+//	added: 2026-12-09
 func TestStandaloneAuthoringUsesOllamaWithoutCrush(t *testing.T) {
 	target, err := selectLocalModel(crushFile{}, slayerconfig.Settings{}, "fixture")
 	if err != nil || !target.standalone || !target.ollama ||
@@ -134,7 +176,15 @@ func TestStandaloneAuthoringUsesOllamaWithoutCrush(t *testing.T) {
 	}
 }
 
+// TestStandaloneSettingsRefuseRemoteEndpointsAndConflictingModes
+//
+//	tests: authorTarget, standaloneTarget
+//	behaviour: a remote endpoint, or a local endpoint with a provider and model pair, is refused
+//	added: 2026-12-09
+//	anti-test of: TestStandaloneAuthoringUsesOllamaWithoutCrush
 func TestStandaloneSettingsRefuseRemoteEndpointsAndConflictingModes(t *testing.T) {
+	// A standalone target that took any endpoint and any model list passes
+	// the positive and accepts both settings here.
 	for _, settings := range []slayerconfig.Settings{
 		{RashLocalEndpoint: "https://remote.invalid"},
 		{RashLocalEndpoint: "http://localhost:8888/api", RashLocalModel: []string{"provider", "model"}},
@@ -145,6 +195,11 @@ func TestStandaloneSettingsRefuseRemoteEndpointsAndConflictingModes(t *testing.T
 	}
 }
 
+// TestStandaloneOllamaSendsThePromptOnlyToAnInstalledLocalModel
+//
+//	tests: httpModeller.installedOllama, httpModeller.Complete
+//	behaviour: the prompt is sent only once Ollama lists the model as installed and local
+//	added: 2026-12-09
 func TestStandaloneOllamaSendsThePromptOnlyToAnInstalledLocalModel(t *testing.T) {
 	for _, item := range []struct {
 		label   string
@@ -183,6 +238,11 @@ func TestStandaloneOllamaSendsThePromptOnlyToAnInstalledLocalModel(t *testing.T)
 	}
 }
 
+// TestRashCommandUsesItsExplicitProviderBeforeReadingLocalCrush
+//
+//	tests: shell.rash
+//	behaviour: an explicit cloud provider is judged before the local Crush file is read
+//	added: 2026-12-09
 func TestRashCommandUsesItsExplicitProviderBeforeReadingLocalCrush(t *testing.T) {
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "config")
@@ -216,6 +276,11 @@ func (send captureTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 	return send(r)
 }
 
+// TestCloudAuthoringUsesOneOfficialEndpointAndProviderCredential
+//
+//	tests: authorTarget, cloudRequest, httpModeller.Complete
+//	behaviour: each cloud provider posts to its official endpoint with only its own credential
+//	added: 2026-12-09
 func TestCloudAuthoringUsesOneOfficialEndpointAndProviderCredential(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
@@ -272,7 +337,15 @@ func TestCloudAuthoringUsesOneOfficialEndpointAndProviderCredential(t *testing.T
 	}
 }
 
+// TestLocalAuthoringDoesNotFollowRedirectsOrSendCredentials
+//
+//	tests: isLocal, httpModeller.Complete
+//	behaviour: a local server gets no cloud credential and its redirect is not followed
+//	added: 2026-12-09
+//	anti-test of: TestCloudAuthoringUsesOneOfficialEndpointAndProviderCredential
 func TestLocalAuthoringDoesNotFollowRedirectsOrSendCredentials(t *testing.T) {
+	// A modeller that attached the provider credentials to every request
+	// passes the positive and sends them to the local server here.
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	for _, base := range []string{"ftp://localhost", "http://localhost@remote.invalid",
@@ -298,6 +371,11 @@ func TestLocalAuthoringDoesNotFollowRedirectsOrSendCredentials(t *testing.T) {
 	}
 }
 
+// TestCloudAuthoringDoesNotRetryOrDrawRefusals
+//
+//	tests: rashSession.handle
+//	behaviour: a malformed cloud envelope is refused once, with the provider and budget said
+//	added: 2026-12-09
 func TestCloudAuthoringDoesNotRetryOrDrawRefusals(t *testing.T) {
 	chat, model, _, written := opened(t)
 	chat.target.service = rashOpenAI
@@ -313,7 +391,15 @@ func TestCloudAuthoringDoesNotRetryOrDrawRefusals(t *testing.T) {
 	}
 }
 
+// TestCloudAuthoringPassesAnAcceptedSetToTheExistingDrawer
+//
+//	tests: rashSession.handle
+//	behaviour: a cloud answer the reader accepts is saved and drawn by the ordinary drawer
+//	added: 2026-12-09
+//	anti-test of: TestCloudAuthoringDoesNotRetryOrDrawRefusals
 func TestCloudAuthoringPassesAnAcceptedSetToTheExistingDrawer(t *testing.T) {
+	// A handle that refused every cloud answer passes the positive and
+	// never draws here.
 	chat, model, drawer, _ := opened(t)
 	chat.target.service = rashAnthropic
 	model.EXPECT().Complete(gomock.Any(), "instruction", gomock.Any()).
@@ -328,6 +414,11 @@ func TestCloudAuthoringPassesAnAcceptedSetToTheExistingDrawer(t *testing.T) {
 	}
 }
 
+// TestCloudReplyMustContainEachOfItsTwoFieldsExactlyOnce
+//
+//	tests: exactAuthorAnswer
+//	behaviour: a cloud reply is found only when it holds set and cannot_express once and no more
+//	added: 2026-12-09
 func TestCloudReplyMustContainEachOfItsTwoFieldsExactlyOnce(t *testing.T) {
 	for _, text := range []string{
 		`{"set":{},"cannot_express":[]}`,
@@ -352,6 +443,11 @@ func TestCloudReplyMustContainEachOfItsTwoFieldsExactlyOnce(t *testing.T) {
 	}
 }
 
+// TestAuthoringRefusesAssetFilesBeforeReadingOrDrawing
+//
+//	tests: rashSession.check
+//	behaviour: a terrain or import file reference is refused as an external asset
+//	added: 2026-12-09
 func TestAuthoringRefusesAssetFilesBeforeReadingOrDrawing(t *testing.T) {
 	chat, _, _, _ := opened(t)
 	for _, branch := range []string{
@@ -366,7 +462,15 @@ func TestAuthoringRefusesAssetFilesBeforeReadingOrDrawing(t *testing.T) {
 	}
 }
 
+// TestAuthoringRefusesAnExternalFontBeforeDrawing
+//
+//	tests: rashSession.check
+//	behaviour: a text font that names a file is refused as an external asset
+//	added: 2026-12-09
+//	anti-test of: TestAuthoringRefusesAssetFilesBeforeReadingOrDrawing
 func TestAuthoringRefusesAnExternalFontBeforeDrawing(t *testing.T) {
+	// A check that looked only at terrain and imports passes the positive
+	// and lets this font through.
 	chat, _, _, _ := opened(t)
 	scene := clayBall(t)
 	parts := scene["scene"].(map[string]any)["set"].(map[string]any)
@@ -380,6 +484,11 @@ func TestAuthoringRefusesAnExternalFontBeforeDrawing(t *testing.T) {
 	}
 }
 
+// TestRenderInstructionUsesActualCameraAndWakeTerms
+//
+//	tests: instructionFor
+//	behaviour: the instruction teaches the set's camera and wake terms and the given kinds and golden
+//	added: 2026-12-09
 func TestRenderInstructionUsesActualCameraAndWakeTerms(t *testing.T) {
 	instruction := instructionFor([]byte("schema"), []string{"some-kind"}, "golden")
 	for _, phrase := range []string{"world-space", "look_at", "film.wide",
@@ -394,6 +503,11 @@ func TestRenderInstructionUsesActualCameraAndWakeTerms(t *testing.T) {
 	}
 }
 
+// TestWakeExamplePassesTheSetReaderWithItsMaterial
+//
+//	tests: rashSession.check
+//	behaviour: the wake example is accepted with its material and refused without its two fields
+//	added: 2026-12-09
 func TestWakeExamplePassesTheSetReaderWithItsMaterial(t *testing.T) {
 	var piece map[string]any
 	if err := yaml.Unmarshal([]byte(wakeExample), &piece); err != nil {
@@ -416,5 +530,200 @@ func TestWakeExamplePassesTheSetReaderWithItsMaterial(t *testing.T) {
 			t.Errorf("spectral wake was accepted without %s", field)
 		}
 		ocean[field] = value
+	}
+}
+
+// answeredBy is a transport mock that answers one request with the status
+// and body.
+func answeredBy(t *testing.T, status int, body string) *MockModelTransport {
+	t.Helper()
+	transport := NewMockModelTransport(gomock.NewController(t))
+	transport.EXPECT().RoundTrip(gomock.Any()).Return(&http.Response{
+		StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil)
+	return transport
+}
+
+// TestACloudRequestAtTheByteLimitIsSent
+//
+//	tests: httpModeller.Complete, cloudRequest
+//	behaviour: a cloud request of exactly the byte limit is sent and its answer returned
+//	added: 2026-12-11
+//	anti-test of: TestCloudRequestBoundsItsInputWithoutMakingARequest
+func TestACloudRequestAtTheByteLimitIsSent(t *testing.T) {
+	// A limit that refused at the limit itself passes the positive, which
+	// is one byte over, and refuses here.
+	t.Setenv(openAIKey, "fixture-openai")
+	chat := newModeller(rashTarget{service: rashOpenAI, model: "fixture"})
+	chat.client.Transport = answeredBy(t, http.StatusOK,
+		`{"choices":[{"finish_reason":"stop","message":{"content":"answer"}}]}`)
+	got, err := chat.Complete(t.Context(), "instructions",
+		strings.Repeat("x", cloudRequestBytes))
+	if err != nil || got != "answer" {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// TestALocalServerFailureSaysItsStatusAndBody
+//
+//	tests: httpModeller.readReply
+//	behaviour: a local server's failure says its HTTP status and what the server said
+//	added: 2026-12-11
+//	anti-test of: TestCloudStatusOmitsTheProvidersResponseBody
+func TestALocalServerFailureSaysItsStatusAndBody(t *testing.T) {
+	// A readReply that left every response body out passes the positive,
+	// where the body is private, and says nothing of the server here.
+	chat := newModeller(rashTarget{endpoint: "http://127.0.0.1:1"})
+	reply := &http.Response{StatusCode: http.StatusInternalServerError,
+		Body: io.NopCloser(strings.NewReader("the model is loading"))}
+	_, err := chat.readReply(reply)
+	if err == nil || !strings.Contains(err.Error(), "500") ||
+		!strings.Contains(err.Error(), "the model is loading") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// TestACrushOllamaModelIsNotCheckedAgainstTheCatalogue
+//
+//	tests: httpModeller.request, httpModeller.Complete
+//	behaviour: an Ollama target that is not standalone is asked without listing installed models
+//	added: 2026-12-11
+//	anti-test of: TestStandaloneOllamaSendsThePromptOnlyToAnInstalledLocalModel
+func TestACrushOllamaModelIsNotCheckedAgainstTheCatalogue(t *testing.T) {
+	// A modeller that listed models before every Ollama prompt passes the
+	// positive and asks for the list here, which the mock refuses.
+	transport := NewMockModelTransport(gomock.NewController(t))
+	transport.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(
+		func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path != "/api/chat" {
+				t.Errorf("asked %s before the chat", r.URL.Path)
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(
+				strings.NewReader(`{"message":{"content":"crush answer"}}`))}, nil
+		})
+	chat := newModeller(rashTarget{ollama: true, endpoint: "http://127.0.0.1:11434",
+		model: "fixture"})
+	chat.client.Transport = transport
+	got, err := chat.Complete(t.Context(), "instruction", "request")
+	if err != nil || got != "crush answer" {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// TestRashCommandReadsLocalCrushForTheLocalProvider
+//
+//	tests: shell.rash
+//	behaviour: the local provider, named or not, reads the Crush file the settings point at
+//	added: 2026-12-11
+//	anti-test of: TestRashCommandUsesItsExplicitProviderBeforeReadingLocalCrush
+func TestRashCommandReadsLocalCrushForTheLocalProvider(t *testing.T) {
+	// A command that skipped the Crush file whenever a provider was named
+	// passes the positive and never names the missing file here.
+	dir := t.TempDir()
+	absent := filepath.Join(dir, "missing-crush.json")
+	put(t, dir, "config", "rash-crush-config "+absent+"\nrash-openai-model fixture\n")
+	t.Setenv("SLAYER_CONFIG", filepath.Join(dir, "config"))
+	var output bytes.Buffer
+	here := interp.HandlerContext{Dir: dir, Stderr: &output, Stdout: &output}
+	err := (&shell{root: dir}).rash(t.Context(), here,
+		[]string{"--provider", "local", "a ball"})
+	if err == nil || !strings.Contains(output.String(), "missing-crush.json") {
+		t.Errorf("got %q, %v", &output, err)
+	}
+}
+
+// TestAnAcceptedCloudReplyKeepsItsSetAndOmissions
+//
+//	tests: exactAuthorAnswer, authorOmissions
+//	behaviour: an accepted cloud reply returns its set mapping and its list of omissions
+//	added: 2026-12-11
+//	anti-test of: TestCloudReplyMustContainEachOfItsTwoFieldsExactlyOnce
+func TestAnAcceptedCloudReplyKeepsItsSetAndOmissions(t *testing.T) {
+	// A reader that said found for a good reply and returned an empty
+	// answer passes the positive, which only asks whether it was found.
+	got, found := exactAuthorAnswer(
+		`{"cannot_express":["sound","smell"],"set":{"scene":{}}}`)
+	if !found || !slices.Equal(got.Cannot, []string{"sound", "smell"}) ||
+		got.Set["scene"] == nil {
+		t.Errorf("got %+v, %t", got, found)
+	}
+}
+
+// TestTheInstructionNamesOnlyTheKindsAndGoldenItIsGiven
+//
+//	tests: instructionFor
+//	behaviour: the instruction carries the schema, kinds and golden it is given and no others
+//	added: 2026-12-11
+//	anti-test of: TestRenderInstructionUsesActualCameraAndWakeTerms
+func TestTheInstructionNamesOnlyTheKindsAndGoldenItIsGiven(t *testing.T) {
+	// An instruction with a fixed kind list passes the positive, which
+	// gives that list, and names it here whatever it is given.
+	instruction := instructionFor([]byte("schema-text"),
+		[]string{"alpha-kind"}, "golden-text")
+	for _, want := range []string{"The manufactory's kinds: alpha-kind",
+		"schema-text", "golden-text"} {
+		if !strings.Contains(instruction, want) {
+			t.Errorf("instruction lacks %q", want)
+		}
+	}
+	if strings.Contains(instruction, "some-kind") {
+		t.Error("instruction named a kind it was not given")
+	}
+}
+
+// TestTheWakeExampleNeedsItsSeawaterMaterial
+//
+//	tests: rashSession.check
+//	behaviour: a world with the wake ocean and no seawater material is refused
+//	added: 2026-12-11
+//	anti-test of: TestWakeExamplePassesTheSetReaderWithItsMaterial
+func TestTheWakeExampleNeedsItsSeawaterMaterial(t *testing.T) {
+	// A reader that took the ocean without its material passes the
+	// positive, which supplies it, and accepts the world here.
+	var piece map[string]any
+	if err := yaml.Unmarshal([]byte(wakeExample), &piece); err != nil {
+		t.Fatal(err)
+	}
+	raw := clayBall(t)
+	world := raw["scene"].(map[string]any)["world"].(map[string]any)
+	world["ocean"] = piece["ocean"]
+	chat, _, _, _ := opened(t)
+	if _, _, err := chat.check(answerJSON(t, raw, nil), request{}); err == nil {
+		t.Error("the wake ocean was accepted without its material")
+	}
+}
+
+// TestAnUnknownProviderIsNamedAndRefused
+//
+//	tests: authorTarget
+//	behaviour: a provider the shell does not know is refused by name
+//	added: 2026-12-11
+func TestAnUnknownProviderIsNamedAndRefused(t *testing.T) {
+	_, err := authorTarget(t.TempDir(), rashProvider("bogus"),
+		slayerconfig.Settings{})
+	if err == nil || !strings.Contains(err.Error(), `unknown provider "bogus"`) {
+		t.Errorf("got %v", err)
+	}
+}
+
+// TestACloudTargetKeepsNoCredential
+//
+//	tests: cloudTarget, rashTarget.remote
+//	behaviour: a configured cloud provider gives a remote target that holds no key
+//	added: 2026-12-11
+//	anti-test of: TestAnUnknownProviderIsNamedAndRefused
+func TestACloudTargetKeepsNoCredential(t *testing.T) {
+	// An authorTarget that refused every provider passes the positive and
+	// gives no target here.
+	t.Setenv(openAIKey, "fixture-openai")
+	t.Setenv(anthropicKey, "fixture-anthropic")
+	settings := slayerconfig.Settings{RashOpenAIModel: "open-model",
+		RashAnthropicModel: "other-model"}
+	for _, provider := range []rashProvider{rashOpenAI, rashAnthropic} {
+		target, err := authorTarget(t.TempDir(), provider, settings)
+		shown := fmt.Sprintf("%+v", target)
+		if err != nil || !target.remote() || target.service != provider ||
+			strings.Contains(shown, "fixture-") {
+			t.Errorf("for %s got %s, %v", provider, shown, err)
+		}
 	}
 }

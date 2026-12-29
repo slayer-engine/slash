@@ -10,6 +10,11 @@ import (
 // otherElapsed is a time that is not the fixture's.
 const otherElapsed = 14200 * time.Millisecond
 
+// TestElapsedIsTheTimeTheReplyTook
+//
+//	tests: Session.Ask, Turn.Elapsed
+//	behaviour: a turn reports the time its reply said the model took
+//	added: 2026-12-09
 func TestElapsedIsTheTimeTheReplyTook(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -20,6 +25,12 @@ func TestElapsedIsTheTimeTheReplyTook(t *testing.T) {
 	}
 }
 
+// TestElapsedIsTheRepliesAndNotAFixedTime
+//
+//	tests: Session.Ask, Turn.Elapsed
+//	behaviour: a reply that took another time gives a turn that reports that other time
+//	added: 2026-12-09
+//	anti-test of: TestElapsedIsTheTimeTheReplyTook
 func TestElapsedIsTheRepliesAndNotAFixedTime(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)

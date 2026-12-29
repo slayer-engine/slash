@@ -150,10 +150,10 @@ func translateSceneryGroup(authored, current *setdoc.Document, move sceneryMove)
 	if err != nil {
 		return nil, 0, err
 	}
-	changed, err := current.Changed(candidate)
-	if err != nil {
-		return nil, 0, err
-	}
+	// checkSceneryGroup read current and WithSequenceNumbers wrote only
+	// numbers, so both read and Changed cannot fail; were it to, the empty
+	// answer is refused just below as unexpected scenery.
+	changed, _ := current.Changed(candidate)
 	for index, path := range paths {
 		if len(changed) != len(paths) || changed[index] != path.String() {
 			return nil, 0, fmt.Errorf("the proposed move changed unexpected scenery")

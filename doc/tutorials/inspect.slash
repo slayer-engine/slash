@@ -1,0 +1,3 @@
+# Inspect the saved teaching profile without waiting for Game's tests lane.
+code related render/progress Due
+code cover render/progress Band --from "$TOUR/progress.cover"

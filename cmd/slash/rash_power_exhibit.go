@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -13,7 +12,6 @@ import (
 	"github.com/slayer-engine/scrith/slayerconfig"
 	"github.com/slayer-engine/slash/rash/setdoc"
 	"github.com/slayer-engine/slayer/vaults/authoring"
-	"github.com/slayer-engine/slayer/vaults/caprica"
 	yaml "gopkg.in/yaml.v3"
 	"mvdan.cc/sh/v3/interp"
 )
@@ -91,7 +89,7 @@ func savePowerExhibit(assets, renders string, view powerExhibit) (_ string, err 
 	if !filepath.IsAbs(renders) {
 		return "", fmt.Errorf("set an absolute renders path with %s or the renders key", renderHomeVariable)
 	}
-	checked, original, camera, err := caprica.RenderSource(doc, view.view)
+	checked, original, camera, err := vault.RenderSource(doc, view.view)
 	if err != nil {
 		return "", fmt.Errorf("check the authored %s view: %w", view.title, err)
 	}
@@ -106,7 +104,7 @@ func savePowerExhibit(assets, renders string, view powerExhibit) (_ string, err 
 			return "", err
 		}
 	}
-	profiles, err := checked.ProfileSources()
+	profiles, err := vault.ProfileSources(checked)
 	if err != nil {
 		return "", err
 	}
@@ -146,11 +144,11 @@ func savePowerExhibit(assets, renders string, view powerExhibit) (_ string, err 
 	if len(cameras) == 0 || cameras[0] != camera {
 		return "", fmt.Errorf("the copied exhibit did not retain its authored %q camera first", camera)
 	}
-	receipt, err := json.MarshalIndent(origin, "", "  ")
+	receipt, err := receiptDisk.MarshalIndent(origin, "", "  ")
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(folder, gadgetSketchReceipt), receipt, fileMode); err != nil {
+	if err := receiptDisk.WriteFile(filepath.Join(folder, gadgetSketchReceipt), receipt, fileMode); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -180,7 +178,7 @@ func openPowerExhibit(assets string) ([]byte, authoring.Document, error) {
 		return nil, authoring.Document{}, fmt.Errorf("%s: %w", configure, err)
 	}
 	defer file.Close()
-	raw, err := io.ReadAll(io.LimitReader(file, authoring.MaxArchiveBytes+1))
+	raw, err := vault.ReadAll(io.LimitReader(file, authoring.MaxArchiveBytes+1))
 	if err != nil {
 		return nil, authoring.Document{}, err
 	}
@@ -213,10 +211,10 @@ func (origin powerExhibitOrigin) write(folder, member string, raw []byte) (strin
 		return "", err
 	}
 	path := filepath.Join(folder, local)
-	if err := os.MkdirAll(filepath.Dir(path), folderMode); err != nil {
+	if err := receiptDisk.MkdirAll(filepath.Dir(path), folderMode); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, raw, fileMode); err != nil {
+	if err := receiptDisk.WriteFile(path, raw, fileMode); err != nil {
 		return "", err
 	}
 	origin.Files[member] = fmt.Sprintf("%x", sha256.Sum256(raw))

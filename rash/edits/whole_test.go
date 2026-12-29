@@ -63,6 +63,11 @@ func wantScenesFolder(t *testing.T, folder string, made ...*setdoc.Document) {
 	wantLines(t, got, want)
 }
 
+// TestWholeSessionOnARealFolder
+//
+//	tests: NewFolder, NewSession, Session.Ask, Session.Keep, Session.Undo, Session.Redo, Session.Refresh
+//	behaviour: a session on a real folder leaves the record, scene file and scene copies a reader expects
+//	added: 2026-12-09
 func TestWholeSessionOnARealFolder(t *testing.T) {
 	rig := newFixture(t)
 	rig.real = true

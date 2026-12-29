@@ -75,6 +75,11 @@ func frameFixture(t *testing.T) (string, *setdoc.Document) {
 	return scene, source
 }
 
+// TestSubjectFrameArtistCommandChecksVehicleAndReflectionAndUndo
+//
+//	tests: rashLoop.subjectFrameCommand, rashLoop.proposeSubjectFrame
+//	behaviour: a framing request is checked against the vehicle and its reflection and can be undone
+//	added: 2026-12-09
 func TestSubjectFrameArtistCommandChecksVehicleAndReflectionAndUndo(t *testing.T) {
 	name, original := frameFixture(t)
 	noSettings(t)
@@ -111,6 +116,11 @@ func TestSubjectFrameArtistCommandChecksVehicleAndReflectionAndUndo(t *testing.T
 	}
 }
 
+// TestSubjectFrameKeepsFixedLensUnlessWideningIsRequested
+//
+//	tests: fitSubjectFrame, parseSubjectFrame
+//	behaviour: a fixed lens is refused when it cannot fit and widened only when the ask allows it
+//	added: 2026-12-09
 func TestSubjectFrameKeepsFixedLensUnlessWideningIsRequested(t *testing.T) {
 	_, original := frameFixture(t)
 	wide, err := setdoc.NewPath("scene", "film", "wide")
@@ -144,6 +154,11 @@ func TestSubjectFrameKeepsFixedLensUnlessWideningIsRequested(t *testing.T) {
 	}
 }
 
+// TestCameraSlideKeepsHeightHeadingAndMatchedProjection
+//
+//	tests: slideCamera
+//	behaviour: sliding left moves the eye the distance on the flat and keeps its direction and lens
+//	added: 2026-12-09
 func TestCameraSlideKeepsHeightHeadingAndMatchedProjection(t *testing.T) {
 	_, original := frameFixture(t)
 	shifted, name, err := slideCamera(original, 5, "left")
@@ -170,6 +185,11 @@ func TestCameraSlideKeepsHeightHeadingAndMatchedProjection(t *testing.T) {
 	}
 }
 
+// TestSubjectFrameUsesTheAuthoredYawAndScaleOfProfileCorners
+//
+//	tests: placedFrameCorners
+//	behaviour: a thing's eight profile corners follow its authored heading and scale
+//	added: 2026-12-09
 func TestSubjectFrameUsesTheAuthoredYawAndScaleOfProfileCorners(t *testing.T) {
 	name, original := frameFixture(t)
 	scene, err := set.Read(name, original.Bytes())

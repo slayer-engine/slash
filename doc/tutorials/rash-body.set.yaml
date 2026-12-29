@@ -1,0 +1,223 @@
+{
+  "$schema": "https://github.com/janearc/slayer/schemas/ecosystem-v2.json",
+  "scene": {
+    "cameras": {
+      "front": {
+        "location": {
+          "at": [
+            0,
+            -2.95,
+            0.98
+          ]
+        },
+        "orientation": {
+          "look_at": [
+            0,
+            0,
+            0.98
+          ]
+        },
+        "title": "Front at mid-body height"
+      },
+      "profile": {
+        "location": {
+          "at": [
+            2.95,
+            0,
+            0.86
+          ]
+        },
+        "orientation": {
+          "look_at": [
+            0,
+            0,
+            0.86
+          ]
+        },
+        "title": "Left profile at mid-body height"
+      },
+      "three-quarter": {
+        "location": {
+          "at": [
+            2.474874,
+            -2.474874,
+            1
+          ]
+        },
+        "orientation": {
+          "look_at": [
+            0,
+            0,
+            1
+          ]
+        },
+        "title": "Front left at mid-body height"
+      }
+    },
+    "film": {
+      "exposure": 1,
+      "height": 450,
+      "rays": 1,
+      "wide": 31,
+      "width": 350
+    },
+    "light": "none",
+    "name": "Qwen silhouette study, proposal-06",
+    "recipes": {
+      "specimen": {
+        "human": {
+          "proportions": {
+            "hip-breadth": 0.98,
+            "nasal-breadth": 0.94,
+            "shoulder-breadth": 1.03
+          },
+          "stature": 1.95,
+          "torso": {
+            "depth": 0.86,
+            "width": 0.86
+          }
+        },
+        "kind": "adult-human-neutral"
+      }
+    },
+    "seed": 27,
+    "set": {
+      "things": {
+        "adult": {
+          "position": {
+            "east": {
+              "unit": "m",
+              "value": 0
+            },
+            "north": {
+              "unit": "m",
+              "value": 0
+            },
+            "up": {
+              "unit": "m",
+              "value": 0
+            }
+          },
+          "recipe": "specimen",
+          "seed": 27
+        }
+      }
+    },
+    "setting": "space",
+    "world": {
+      "boxes": {
+        "studio": {
+          "material": "floor",
+          "middle": [
+            0,
+            0,
+            -0.15
+          ],
+          "size": [
+            160,
+            160,
+            0.3
+          ],
+          "source": "eye"
+        }
+      },
+      "floods": {
+        "room": {
+          "colour": {
+            "srgb_linear": [
+              0.11,
+              0.12,
+              0.13
+            ]
+          },
+          "source": "eye",
+          "strength": 1
+        }
+      },
+      "materials": {
+        "floor": {
+          "colour": {
+            "srgb_linear": [
+              0.095,
+              0.106,
+              0.117
+            ]
+          },
+          "source": "eye"
+        }
+      },
+      "sky": {
+        "ground": {
+          "srgb_linear": [
+            0.07,
+            0.081,
+            0.091
+          ]
+        },
+        "horizon": {
+          "srgb_linear": [
+            0.092,
+            0.104,
+            0.118
+          ]
+        },
+        "source": "eye",
+        "zenith": {
+          "srgb_linear": [
+            0.052,
+            0.06,
+            0.07
+          ]
+        }
+      },
+      "suns": {
+        "fill": {
+          "colour": {
+            "srgb_linear": [
+              0.42,
+              0.44,
+              0.48
+            ]
+          },
+          "source": "eye",
+          "toward": [
+            0.82,
+            -0.46,
+            0.35
+          ]
+        },
+        "key": {
+          "colour": {
+            "srgb_linear": [
+              1.26,
+              1.22,
+              1.18
+            ]
+          },
+          "source": "eye",
+          "toward": [
+            -0.44,
+            -0.8,
+            0.62
+          ]
+        },
+        "rim": {
+          "colour": {
+            "srgb_linear": [
+              0.53,
+              0.55,
+              0.58
+            ]
+          },
+          "source": "eye",
+          "toward": [
+            0.26,
+            0.84,
+            0.58
+          ]
+        }
+      },
+      "unit": 1
+    }
+  }
+}

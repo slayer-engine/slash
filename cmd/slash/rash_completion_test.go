@@ -47,6 +47,11 @@ func rashTabOutput(t *testing.T, terminal *terminalSession, keys string, wants .
 	return ""
 }
 
+// TestRashTabDirectRefineCompletesWithoutSubmitting
+//
+//	tests: rashCompleter.complete, rashCompleter.words
+//	behaviour: Tab in a direct refine prompt fills a phrase or specimen and does not submit it
+//	added: 2026-12-09
 func TestRashTabDirectRefineCompletesWithoutSubmitting(t *testing.T) {
 	terminal := inTerminal(t, rashTabCheckout(t), "refine", "clay-ball.yaml")
 	terminal.readUntil(t, "rash> ")
@@ -64,6 +69,11 @@ func TestRashTabDirectRefineCompletesWithoutSubmitting(t *testing.T) {
 	terminal.finish(t, clearRashLine+"exit\r")
 }
 
+// TestRashTabListsAmbiguousPhrasesAndEngineChoices
+//
+//	tests: rashCompleter.complete, rashCompleter.words
+//	behaviour: Tab lists the phrases that share a prefix and offers inline or turbine when asked
+//	added: 2026-12-09
 func TestRashTabListsAmbiguousPhrasesAndEngineChoices(t *testing.T) {
 	terminal := inTerminal(t, rashTabCheckout(t), "refine", "clay-ball.yaml")
 	terminal.readUntil(t, "rash> ")
@@ -84,6 +94,11 @@ func TestRashTabListsAmbiguousPhrasesAndEngineChoices(t *testing.T) {
 	terminal.finish(t, clearRashLine+"exit\r")
 }
 
+// TestRashTabUsesWorkingSetExamplesAndNewSketchChoices
+//
+//	tests: rashCompleter.complete, rashCompleter.words
+//	behaviour: Tab offers the working set's example questions and the specimens after new sketch
+//	added: 2026-12-09
 func TestRashTabUsesWorkingSetExamplesAndNewSketchChoices(t *testing.T) {
 	root := rashTabCheckout(t)
 	scene, err := saveEmbeddedGadget(t.TempDir(), "planetary gearbox", embeddedGearbox)
@@ -105,6 +120,11 @@ func TestRashTabUsesWorkingSetExamplesAndNewSketchChoices(t *testing.T) {
 	terminal.finish(t, clearRashLine+"exit\r")
 }
 
+// TestRashTabNestedPromptsAndOuterFileCompletion
+//
+//	tests: rashCompleter.complete
+//	behaviour: Tab works in each nested prompt, filling before the cursor and keeping the suffix
+//	added: 2026-12-09
 func TestRashTabNestedPromptsAndOuterFileCompletion(t *testing.T) {
 	terminal := inTerminal(t, rashTabCheckout(t), "shell")
 	terminal.readUntil(t, "slash (slayer")

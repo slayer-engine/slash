@@ -38,6 +38,28 @@ scene:
       source: eye
 `
 
+// sceneBuilder builds the studio set that frames a generated engine. It is
+// an interface so a test can have the builder refuse, which the real one
+// does only for points no study makes.
+type sceneBuilder interface {
+	// Scene is the studio set titled title, placing the recipe named
+	// placement, seen from camera and looking at lookAt.
+	Scene(title, placement string, camera, lookAt [3]float64) ([]byte, error)
+}
+
+// studioSceneBuilder is the scene builder the engine studies use.
+type studioSceneBuilder struct{}
+
+// Scene is generatedEngineScene.
+func (studioSceneBuilder) Scene(title, placement string, camera,
+	lookAt [3]float64) ([]byte, error) {
+	return generatedEngineScene(title, placement, camera, lookAt)
+}
+
+// engineScenes builds the scene of every engine study. A test swaps in a
+// generated mock and puts this one back when it ends.
+var engineScenes sceneBuilder = studioSceneBuilder{}
+
 // generatedEngineScene keeps the portable studio and mechanism reference
 // identical across generated engine sketches. Camera arrays are authored
 // east, north and up, in metres.

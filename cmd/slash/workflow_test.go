@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,6 +17,11 @@ import (
 	yaml "gopkg.in/yaml.v3"
 )
 
+// TestRenderFindsTheExistingDeploymentInTheRenderRoot
+//
+//	tests: renderQueueFrom, setting
+//	behaviour: the queue is found in the deployed renders folder, and an explicit empty queue is refused
+//	added: 2026-12-09
 func TestRenderFindsTheExistingDeploymentInTheRenderRoot(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(renderHomeVariable, root)
@@ -58,6 +61,11 @@ func TestRenderFindsTheExistingDeploymentInTheRenderRoot(t *testing.T) {
 	}
 }
 
+// TestSlashWorkflowHelpOffersItsCommands
+//
+//	tests: toolFor, declareWorkflow
+//	behaviour: every workflow verb prints a help page that names itself
+//	added: 2026-12-09
 func TestSlashWorkflowHelpOffersItsCommands(t *testing.T) {
 	var out, errs bytes.Buffer
 	for _, name := range []string{"sketch", "render", "refine", "final", "assess", "test", "render-status"} {
@@ -70,6 +78,11 @@ func TestSlashWorkflowHelpOffersItsCommands(t *testing.T) {
 	}
 }
 
+// TestRenderDryRunChecksArgumentsWithoutStartingWork
+//
+//	tests: workflow.render, declareDrawVerb
+//	behaviour: render and final dry runs echo the file and count arguments without starting work
+//	added: 2026-12-09
 func TestRenderDryRunChecksArgumentsWithoutStartingWork(t *testing.T) {
 	for _, one := range []struct {
 		args []string
@@ -88,6 +101,11 @@ func TestRenderDryRunChecksArgumentsWithoutStartingWork(t *testing.T) {
 	}
 }
 
+// TestSlashGameTestUsesTheDeclaredChecks
+//
+//	tests: gameTestArgs
+//	behaviour: test and test release map to the declared Game checks, and other scopes are refused
+//	added: 2026-12-09
 func TestSlashGameTestUsesTheDeclaredChecks(t *testing.T) {
 	for _, one := range []struct{ args, want []string }{
 		{nil, []string{"check"}},
@@ -98,22 +116,65 @@ func TestSlashGameTestUsesTheDeclaredChecks(t *testing.T) {
 			t.Errorf("%v: args %v, err %v", one.args, got, err)
 		}
 	}
-	if _, err := gameTestArgs([]string{"release", "--publish"}); err == nil {
-		t.Fatal("test release accepted an extra argument")
+}
+
+// TestSlashGameTestRefusesAnExtraArgument
+//
+//	tests: gameTestArgs
+//	behaviour: test release with a further argument is refused and names no Game checks
+//	added: 2026-12-11
+//	anti-test of: TestSlashGameTestUsesTheDeclaredChecks
+func TestSlashGameTestRefusesAnExtraArgument(t *testing.T) {
+	// A gameTestArgs that dropped the arguments it did not know passes
+	// the positive, whose forms have none, and fails here.
+	got, err := gameTestArgs([]string{"release", "--publish"})
+	if err == nil || got != nil {
+		t.Fatalf("test release accepted an extra argument: %v, %v", got, err)
 	}
 }
 
-func TestSlashShellUsesTheSameWorkflowAndKeepsTheShellTest(t *testing.T) {
+// TestSlashShellSendsTestFormsToTheWorkflow
+//
+//	tests: shell.runWorkflow, isGameTest
+//	behaviour: the shell sends test release and render to the same workflow the command line uses
+//	added: 2026-12-09
+func TestSlashShellSendsTestFormsToTheWorkflow(t *testing.T) {
 	t.Chdir(smallCheckout(t))
 	var out, errs bytes.Buffer
-	const commands = "test release --dry-run\ntest -d . && echo POSIX-test\nrender --dry-run scene.yaml\n"
+	const commands = "test release --dry-run\nrender --dry-run scene.yaml\n"
 	status := tool().RunWith([]string{"shell"}, strings.NewReader(commands), &out, &errs)
 	if status != 0 || errs.Len() != 0 {
 		t.Fatalf("status %d, stderr %s", status, &errs)
 	}
-	wants(t, out.String(), "\ngame run ship-ready\n", "\nPOSIX-test\n", "\nAzazel preview scene.yaml\n")
+	wants(t, out.String(), "\ngame run ship-ready\n", "\nAzazel preview scene.yaml\n")
 }
 
+// TestSlashShellKeepsTheShellTestExpression
+//
+//	tests: shell.runWorkflow, isGameTest
+//	behaviour: the shell leaves a test expression such as -d . to the interpreter
+//	added: 2026-12-11
+//	anti-test of: TestSlashShellSendsTestFormsToTheWorkflow
+func TestSlashShellKeepsTheShellTestExpression(t *testing.T) {
+	// A shell that sent every test line to the workflow passes the
+	// positive and fails here, where the expression must run as POSIX.
+	t.Chdir(smallCheckout(t))
+	var out, errs bytes.Buffer
+	status := tool().RunWith([]string{"shell"}, strings.NewReader("test -d . && echo POSIX-test\n"), &out, &errs)
+	if status != 0 || errs.Len() != 0 {
+		t.Fatalf("status %d, stderr %s", status, &errs)
+	}
+	wants(t, out.String(), "\nPOSIX-test\n")
+	if strings.Contains(out.String(), "game run") {
+		t.Fatalf("the expression went to the workflow: %q", out.String())
+	}
+}
+
+// TestSketchSavesASetFromARecordedLocalModelReply
+//
+//	tests: workflow.sketch
+//	behaviour: sketch saves an accepted reply, keeps it if the queue fails, and refuses a bad one
+//	added: 2026-12-09
 func TestSketchSavesASetFromARecordedLocalModelReply(t *testing.T) {
 	var scene map[string]any
 	if err := yaml.Unmarshal(sets.ClayBall(), &scene); err != nil {
@@ -162,21 +223,8 @@ func TestSketchSavesASetFromARecordedLocalModelReply(t *testing.T) {
 func configureSketchFixture(t *testing.T, root, reply string) {
 	t.Helper()
 	put(t, root, setSchemaFile, string(set.EcosystemV2Schema()))
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			return
-		}
-		if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
-			t.Errorf("unexpected model request %s %s", r.Method, r.URL.Path)
-		}
-		if err := json.NewEncoder(w).Encode(map[string]any{"choices": []any{
-			map[string]any{"message": map[string]string{"content": reply}},
-		}}); err != nil {
-			t.Error(err)
-		}
-	}))
-	t.Cleanup(server.Close)
-	config := `{"providers":{"fixture":{"base_url":"` + server.URL + `","models":[{"id":"recorded"}]}},"models":{"large":{"provider":"fixture","model":"recorded"}}}`
+	mockedModel(t, reply, nil)
+	config := `{"providers":{"fixture":{"base_url":"http://127.0.0.1:1/v1","models":[{"id":"recorded"}]}},"models":{"large":{"provider":"fixture","model":"recorded"}}}`
 	put(t, root, "crush.json", config)
 	put(t, root, "slayer.config", "rash-crush-config "+filepath.Join(root, "crush.json")+"\n")
 	t.Setenv("SLAYER_CONFIG", filepath.Join(root, "slayer.config"))

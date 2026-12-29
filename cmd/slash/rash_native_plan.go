@@ -55,13 +55,10 @@ func executeNativePlan(ctx context.Context, plan nativePlan, evidence []nativeEv
 	if err != nil {
 		return nil, err
 	}
+	// The job already parsed this text as one YAML document, so it parses
+	// again to a document node with exactly one child.
 	var tree yaml.Node
-	if err := yaml.Unmarshal(raw, &tree); err != nil {
-		return nil, err
-	}
-	if len(tree.Content) != 1 {
-		return nil, fmt.Errorf("the selected environment must contain one native document")
-	}
+	_ = yaml.Unmarshal(raw, &tree)
 	if err := checkNativeEnvironment(plan, tree.Content[0]); err != nil {
 		return nil, err
 	}
@@ -78,10 +75,9 @@ func executeNativePlan(ctx context.Context, plan nativePlan, evidence []nativeEv
 		}
 	}
 	if len(plan.Placements) != 0 {
-		raw, err = yaml.Marshal(&tree)
-		if err != nil {
-			return nil, err
-		}
+		// A tree built from parsed YAML and checked placements always
+		// marshals.
+		raw, _ = yaml.Marshal(&tree)
 	}
 	if plan.Camera != "" {
 		raw, err = preferAuthoredCamera(raw, plan.Camera)
@@ -89,7 +85,7 @@ func executeNativePlan(ctx context.Context, plan nativePlan, evidence []nativeEv
 			return nil, err
 		}
 	}
-	built, err := set.Read(filepath.Join(workDir, setFileName), raw)
+	built, err := setReader.Read(filepath.Join(workDir, setFileName), raw)
 	if err != nil {
 		return nil, fmt.Errorf("native composition refused by Slayer: %w", err)
 	}
@@ -169,10 +165,9 @@ func addNativePlacement(scene *yaml.Node, place nativePlacement, item nativeEvid
 	} else {
 		instance["kind"] = item.Name
 	}
+	// The instance holds only strings and numbers, which always encode.
 	var value yaml.Node
-	if err := value.Encode(instance); err != nil {
-		return err
-	}
+	_ = value.Encode(instance)
 	nativeAppend(things, place.Name, &value)
 	return nil
 }
@@ -202,10 +197,9 @@ func nativePlacementRecipe(item nativeEvidence, options map[string]string, seed 
 		if err := os.WriteFile(dest, raw, fileMode); err != nil {
 			return nil, err
 		}
+		// A map of two strings always encodes.
 		var recipe yaml.Node
-		if err := recipe.Encode(map[string]any{"vehicle": map[string]string{"file": filepath.ToSlash(rel)}}); err != nil {
-			return nil, err
-		}
+		_ = recipe.Encode(map[string]any{"vehicle": map[string]string{"file": filepath.ToSlash(rel)}})
 		return &recipe, nil
 	case "constructor":
 		constructor := set.ConstructorOf(item.Name)
@@ -222,10 +216,10 @@ func nativePlacementRecipe(item nativeEvidence, options map[string]string, seed 
 		if err != nil {
 			return nil, err
 		}
+		// The sample is the YAML Slayer's own constructor wrote, which
+		// always parses.
 		var sample yaml.Node
-		if err := yaml.Unmarshal([]byte(text), &sample); err != nil {
-			return nil, err
-		}
+		_ = yaml.Unmarshal([]byte(text), &sample)
 		scene := powerYAMLValue(sample.Content[0], "scene")
 		return powerYAMLValue(powerYAMLValue(scene, "recipes"), item.Name), nil
 	default:

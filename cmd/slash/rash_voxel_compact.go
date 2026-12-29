@@ -52,10 +52,8 @@ func readGenericVoxelDesign(reply string) ([]byte, vox.File, error) {
 	if err != nil {
 		return nil, vox.File{}, err
 	}
-	source, err := yaml.Marshal(compiled)
-	if err != nil {
-		return nil, vox.File{}, err
-	}
+	// The compiled spec is finite numbers and shapes, which always marshal.
+	source, _ := yaml.Marshal(compiled)
 	source, file, err := readVoxelDesign(string(source))
 	if err != nil {
 		return nil, vox.File{}, err

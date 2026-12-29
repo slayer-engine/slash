@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -84,7 +83,9 @@ func (chat rashSession) sketchVoxels(ctx context.Context, asked request, out io.
 		instruction, readDesign = voxelTreadsInstruction, readVoxelTreads
 		repair = "Return the complete corrected JSON tread design."
 	}
-	for attempt := 1; attempt <= rashAttempts; attempt++ {
+	// Every pass returns or ends in the last attempt's refusal, so the
+	// loop has no way out but a return.
+	for attempt := 1; ; attempt++ {
 		reply, err := chat.model.Complete(ctx, instruction, prompt)
 		if err != nil {
 			return err
@@ -115,7 +116,6 @@ func (chat rashSession) sketchVoxels(ctx context.Context, asked request, out io.
 		prompt = asked.words + "\nPrevious design:\n" + trimmedVoxelReply(reply) +
 			"\nSlayer refused that design: " + trimmed(err.Error()) + "\n" + repair
 	}
-	return nil
 }
 
 // trimmedVoxelReply keeps enough of a refused bounded plan for local repair.
@@ -192,14 +192,14 @@ func (chat rashSession) saveVoxelFiles(spec []byte, file vox.File, design []byte
 		files["sculpture.design.json"] = design
 	}
 	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(folder, name), content, fileMode); err != nil {
-			_ = os.RemoveAll(folder)
+		if err := sketchFiles.WriteFile(filepath.Join(folder, name), content, fileMode); err != nil {
+			_ = sketchFiles.RemoveAll(folder)
 			return "", err
 		}
 	}
 	path := filepath.Join(folder, setFileName)
 	if _, err := readRenderSource(path); err != nil {
-		_ = os.RemoveAll(folder)
+		_ = sketchFiles.RemoveAll(folder)
 		return "", err
 	}
 	return path, nil

@@ -21,8 +21,11 @@ func setsFolderOf(t *testing.T) string {
 	return root
 }
 
-// TestSetFilesByNameAndComment finds a file by its name and by its top
-// comment, and leaves out what is not YAML and what is testdata.
+// TestSetFilesByNameAndComment
+//
+//	tests: setFiles
+//	behaviour: a set file is found by name and top comment; not-YAML and testdata are left out
+//	added: 2026-12-09
 func TestSetFilesByNameAndComment(t *testing.T) {
 	root := setsFolderOf(t)
 	for term, want := range map[string][]string{
@@ -40,8 +43,11 @@ func TestSetFilesByNameAndComment(t *testing.T) {
 	}
 }
 
-// TestTopCommentStops: the comment ends at the first line that is not
-// one, and a comment further down is not the top's.
+// TestTopCommentStops
+//
+//	tests: topComment
+//	behaviour: the top comment ends at the first line that is not one
+//	added: 2026-12-09
 func TestTopCommentStops(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "a.yaml", "# one\n# two\nkey: 1\n# three\n")
@@ -51,8 +57,11 @@ func TestTopCommentStops(t *testing.T) {
 	}
 }
 
-// TestSmokeLines finds a smoke by name, by number and by group, and says
-// nothing for a term that is none of them.
+// TestSmokeLines
+//
+//	tests: smokeLines
+//	behaviour: a smoke is found by name, by its whole number or by group
+//	added: 2026-12-09
 func TestSmokeLines(t *testing.T) {
 	smokes := []smoke.Smoke{{Number: 12, Name: "moon lake"},
 		{Number: 3, Name: "cola"}}
@@ -68,8 +77,11 @@ func TestSmokeLines(t *testing.T) {
 	}
 }
 
-// TestNamedMatches finds a scene by its name, and not by a scene that
-// names it in what it says it is.
+// TestNamedMatches
+//
+//	tests: namedMatches
+//	behaviour: a named scene is found by its name and not by what it says it is
+//	added: 2026-12-09
 func TestNamedMatches(t *testing.T) {
 	control := gomock.NewController(t)
 	match, other := NewMockListed(control), NewMockListed(control)
@@ -82,8 +94,11 @@ func TestNamedMatches(t *testing.T) {
 	}
 }
 
-// TestScenesLeavesOutEmptyPlaces gives only the places that hold the
-// term, grouped by source.
+// TestScenesLeavesOutEmptyPlaces
+//
+//	tests: scenes
+//	behaviour: scenes gives only the places that hold the term, grouped by source
+//	added: 2026-12-09
 func TestScenesLeavesOutEmptyPlaces(t *testing.T) {
 	other := NewMockListed(gomock.NewController(t))
 	other.EXPECT().Name().Return("zappy")

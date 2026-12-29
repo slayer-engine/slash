@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"syscall"
@@ -18,7 +19,7 @@ func (inside *shell) openMCP(ctx context.Context, address string) (func(), error
 	}
 	preferred := address == ""
 	if preferred {
-		address = defaultMCPListen
+		address = cmp.Or(inside.mcpPreferred, defaultMCPListen)
 	}
 	if err := loopbackListen(address); err != nil {
 		return nil, err

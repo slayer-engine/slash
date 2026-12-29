@@ -19,29 +19,49 @@ type codeProgress struct {
 	visible     bool
 	frame       int
 	stop, ended chan struct{}
+	// ticks is the clock that advances the display, and release gives
+	// it back when the display ends.
+	ticks   <-chan time.Time
+	release func()
 }
+
+// codeProgressEvery is how often the status display takes a step.
+const codeProgressEvery = 110 * time.Millisecond
+
+// codeProgressQuiet is how long a command must be silent before the
+// status display draws over it.
+const codeProgressQuiet = 350 * time.Millisecond
 
 // startCodeProgress starts a status display for an interactive terminal.
 func startCodeProgress(out io.Writer, label string) *codeProgress {
 	if !atTerminal(out) || os.Getenv("TERM") == "dumb" {
 		return nil
 	}
+	ticker := time.NewTicker(codeProgressEvery)
+	return beginCodeProgress(out, label, ticker.C, ticker.Stop)
+}
+
+// beginCodeProgress starts a display that steps on each tick of the
+// clock it is given, and calls release when it ends. Tests give their
+// own clock.
+func beginCodeProgress(out io.Writer, label string, ticks <-chan time.Time,
+	release func()) *codeProgress {
 	progress := &codeProgress{out: out, label: label, quietSince: time.Now(),
-		stop: make(chan struct{}), ended: make(chan struct{})}
+		stop: make(chan struct{}), ended: make(chan struct{}),
+		ticks: ticks, release: release}
 	go progress.animate()
 	return progress
 }
 
 // animate advances the display until the operation ends.
 func (progress *codeProgress) animate() {
-	ticker := time.NewTicker(110 * time.Millisecond)
-	defer ticker.Stop()
+	defer progress.release()
 	defer close(progress.ended)
 	for {
 		select {
 		case <-progress.stop:
 			return
-		case now := <-ticker.C:
+		case now := <-progress.ticks:
 			progress.tick(now)
 		}
 	}
@@ -51,7 +71,7 @@ func (progress *codeProgress) animate() {
 func (progress *codeProgress) tick(now time.Time) {
 	progress.mu.Lock()
 	defer progress.mu.Unlock()
-	if progress.partial || now.Sub(progress.quietSince) < 350*time.Millisecond {
+	if progress.partial || now.Sub(progress.quietSince) < codeProgressQuiet {
 		return
 	}
 	const frames = "|/-\\"

@@ -147,6 +147,11 @@ func asked(
 	return replay.Answer(context.Background(), request)
 }
 
+// TestNewRequestKeepsWhatItWasGiven
+//
+//	tests: NewRequest, Request.Contract, Request.State, Request.Words
+//	behaviour: a request gives back its contract, state and words as made
+//	added: 2026-12-09
 func TestNewRequestKeepsWhatItWasGiven(t *testing.T) {
 	agreement := contractNamed(t, contractName)
 	state := stateOf(t, 0.98, 1.03)
@@ -184,6 +189,30 @@ func refusedRequests(t *testing.T) []requestCase {
 	}
 }
 
+// TestNewRequestKeepsTwoRequestsApart
+//
+//	tests: NewRequest, Request.Contract, Request.State, Request.Words
+//	behaviour: requests made from other inputs hold other parts
+//	added: 2026-12-11
+//	anti-test of: TestNewRequestKeepsWhatItWasGiven
+func TestNewRequestKeepsTwoRequestsApart(t *testing.T) {
+	first := requestOf(t, contractName, stateOf(t, 0.98, 1.03), hipWords)
+	second := requestOf(t, "other", stateOf(t, 1.04, 1.03), shoulderWords)
+	if first.Contract() == second.Contract() ||
+		first.State() == second.State() || first.Words() == second.Words() {
+		t.Fatalf("two requests made from other inputs share a part")
+	}
+	if first.Words() != hipWords || second.Words() != shoulderWords {
+		t.Fatalf("words = %q and %q, want each as given", first.Words(),
+			second.Words())
+	}
+}
+
+// TestNewRequestRefuses
+//
+//	tests: NewRequest
+//	behaviour: a nil contract, a nil state or blank words make no request
+//	added: 2026-12-09
 func TestNewRequestRefuses(t *testing.T) {
 	for _, each := range refusedRequests(t) {
 		request, err := model.NewRequest(each.agreement, each.state, each.words)
@@ -196,6 +225,12 @@ func TestNewRequestRefuses(t *testing.T) {
 	}
 }
 
+// TestNewRequestAcceptsTheSameInputsWithTheFaultMended
+//
+//	tests: NewRequest
+//	behaviour: words with something in them, even padded, make a request
+//	added: 2026-12-09
+//	anti-test of: TestNewRequestRefuses
 func TestNewRequestAcceptsTheSameInputsWithTheFaultMended(t *testing.T) {
 	agreement := contractNamed(t, contractName)
 	state := stateOf(t, 0.98, 1.03)
@@ -206,6 +241,11 @@ func TestNewRequestAcceptsTheSameInputsWithTheFaultMended(t *testing.T) {
 	}
 }
 
+// TestNewReplyKeepsWhatItWasGiven
+//
+//	tests: NewReply, Reply.Raw, Reply.Checkpoint, Reply.Elapsed
+//	behaviour: a reply gives back its bytes, checkpoint and time as made
+//	added: 2026-12-09
 func TestNewReplyKeepsWhatItWasGiven(t *testing.T) {
 	reply, err := model.NewReply(bytesOf(hipReply), "checkpoint-a", slowAnswer)
 	if err != nil {
@@ -218,6 +258,44 @@ func TestNewReplyKeepsWhatItWasGiven(t *testing.T) {
 	}
 }
 
+// replyOf makes a reply or stops the test.
+func replyOf(
+	t *testing.T, raw, checkpoint string, elapsed time.Duration,
+) *model.Reply {
+	t.Helper()
+	reply, err := model.NewReply(bytesOf(raw), checkpoint, elapsed)
+	if err != nil {
+		t.Fatalf("NewReply: %v", err)
+	}
+	return reply
+}
+
+// TestNewReplyKeepsTwoRepliesApart
+//
+//	tests: NewReply, Reply.Raw, Reply.Checkpoint, Reply.Elapsed
+//	behaviour: replies made from other inputs hold other parts
+//	added: 2026-12-11
+//	anti-test of: TestNewReplyKeepsWhatItWasGiven
+func TestNewReplyKeepsTwoRepliesApart(t *testing.T) {
+	first := replyOf(t, hipReply, "checkpoint-a", slowAnswer)
+	second := replyOf(t, shoulderReply, "checkpoint-b", 0)
+	if string(first.Raw()) == string(second.Raw()) ||
+		first.Checkpoint() == second.Checkpoint() ||
+		first.Elapsed() == second.Elapsed() {
+		t.Fatalf("two replies made from other inputs share a part")
+	}
+	if string(second.Raw()) != shoulderReply ||
+		second.Checkpoint() != "checkpoint-b" || second.Elapsed() != 0 {
+		t.Fatalf("second = %s, %s, %v", second.Raw(), second.Checkpoint(),
+			second.Elapsed())
+	}
+}
+
+// TestNewReplyRefuses
+//
+//	tests: NewReply
+//	behaviour: an empty checkpoint name or a negative time makes no reply
+//	added: 2026-12-09
 func TestNewReplyRefuses(t *testing.T) {
 	const raw = emptyReply
 	for name, elapsed := range refusedReplies() {
@@ -231,12 +309,23 @@ func TestNewReplyRefuses(t *testing.T) {
 	}
 }
 
+// TestNewReplyAcceptsZeroTimeAndAName
+//
+//	tests: NewReply
+//	behaviour: a checkpoint name and a time of zero make a reply
+//	added: 2026-12-09
+//	anti-test of: TestNewReplyRefuses
 func TestNewReplyAcceptsZeroTimeAndAName(t *testing.T) {
 	if _, err := model.NewReply(bytesOf(emptyReply), "ok", 0); err != nil {
 		t.Fatalf("a zero time was refused: %v", err)
 	}
 }
 
+// TestReplyIsNotChangedByItsCaller
+//
+//	tests: NewReply, Reply.Raw
+//	behaviour: changing the bytes given or got back leaves the reply as it was
+//	added: 2026-12-09
 func TestReplyIsNotChangedByItsCaller(t *testing.T) {
 	given := bytesOf(hipReply)
 	reply, err := model.NewReply(given, "ok", 0)
@@ -250,16 +339,30 @@ func TestReplyIsNotChangedByItsCaller(t *testing.T) {
 	}
 }
 
-func TestReplyRawWithoutAnyChangeIsWhatWasGiven(t *testing.T) {
-	reply, err := model.NewReply(bytesOf(hipReply), "ok", 0)
+// TestReplyRawKeepsTheBytesExactlyAsGiven
+//
+//	tests: NewReply, Reply.Raw
+//	behaviour: Raw is the bytes the reply was made with, spaces and newlines and all
+//	added: 2026-12-11
+//	anti-test of: TestReplyIsNotChangedByItsCaller
+func TestReplyRawKeepsTheBytesExactlyAsGiven(t *testing.T) {
+	// A Raw that gives a trimmed or tidied copy passes the positive,
+	// whose bytes have no space to trim, and gives other bytes here.
+	given := " \t" + hipReply + "\n\n"
+	reply, err := model.NewReply(bytesOf(given), "ok", 0)
 	if err != nil {
 		t.Fatalf("NewReply: %v", err)
 	}
-	if string(reply.Raw()) != hipReply {
-		t.Fatalf("Raw = %s, want %s", reply.Raw(), hipReply)
+	if string(reply.Raw()) != given {
+		t.Fatalf("Raw = %q, want %q", reply.Raw(), given)
 	}
 }
 
+// TestReplayAnswersEachRecordedRequest
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: each recorded request gets the reply recorded for it
+//	added: 2026-12-09
 func TestReplayAnswersEachRecordedRequest(t *testing.T) {
 	replay := session(t)
 	for _, each := range recordedTurns() {
@@ -292,6 +395,11 @@ func recordedTurns() []turn {
 	}
 }
 
+// TestReplayTellsApartRequestsThatShareAState
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: two recorded requests on one state get their own replies
+//	added: 2026-12-09
 func TestReplayTellsApartRequestsThatShareAState(t *testing.T) {
 	replay := session(t)
 	question, err := asked(t, replay, 1.04, 1.03, questionWords)
@@ -307,15 +415,37 @@ func TestReplayTellsApartRequestsThatShareAState(t *testing.T) {
 	}
 }
 
+// TestReplayRefusesTheSameWordsOnAnotherState
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a request with no record, or with nothing in it at all, gets a refusal and no reply
+//	added: 2026-12-09
+//	anti-test of: TestReplayAnswersEachRecordedRequest
 func TestReplayRefusesTheSameWordsOnAnotherState(t *testing.T) {
+	// A Replay that answers any request with the first reply it holds
+	// passes the positive, where each request is recorded, and gives a
+	// reply to each of these.
 	replay := session(t)
 	if _, err := asked(t, replay, 1.04, 1.03, shoulderWords); err != nil {
 		t.Fatalf("recorded request refused: %v", err)
 	}
 	reply, err := asked(t, replay, 1.05, 1.03, shoulderWords)
 	wantNoRecord(t, reply, err)
+	for _, request := range unusableRequests() {
+		reply, err := replay.Answer(context.Background(), request)
+		if !refused(err) || reply != nil {
+			t.Errorf("Answer(%v) = %v, %v, want a refusal", request, reply,
+				err)
+		}
+	}
 }
 
+// TestReplayRefusesOtherWordsOnTheSameState
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: words that differ from the recorded ones get no reply
+//	added: 2026-12-09
+//	anti-test of: TestReplayTellsApartRequestsThatShareAState
 func TestReplayRefusesOtherWordsOnTheSameState(t *testing.T) {
 	replay := session(t)
 	reply, err := asked(t, replay, 1.04, 1.03, shoulderWords+" ")
@@ -324,6 +454,24 @@ func TestReplayRefusesOtherWordsOnTheSameState(t *testing.T) {
 	wantNoRecord(t, reply, err)
 }
 
+// TestReplayAnswersARequestUnderTheRecordedContract
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a request under the recorded contract name gets its reply
+//	added: 2026-12-11
+func TestReplayAnswersARequestUnderTheRecordedContract(t *testing.T) {
+	reply, err := asked(t, session(t), 1.04, 1.03, shoulderWords)
+	if err != nil || string(reply.Raw()) != shoulderReply {
+		t.Fatalf("Answer = %v, %v, want %s", reply, err, shoulderReply)
+	}
+}
+
+// TestReplayRefusesTheSameRequestUnderAnotherContract
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: the recorded request under another contract name gets no reply
+//	added: 2026-12-09
+//	anti-test of: TestReplayAnswersARequestUnderTheRecordedContract
 func TestReplayRefusesTheSameRequestUnderAnotherContract(t *testing.T) {
 	replay := session(t)
 	request := requestOf(t, contractName, stateOf(t, 1.04, 1.03), shoulderWords)
@@ -353,6 +501,27 @@ func wantNoRecord(t *testing.T, reply *model.Reply, err error) {
 	}
 }
 
+// TestReplayAnswersOnAContextNotDone
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a request on a context that is not done gets its reply
+//	added: 2026-12-11
+func TestReplayAnswersOnAContextNotDone(t *testing.T) {
+	live, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	request := requestOf(t, contractName, stateOf(t, 0.98, 1.03), hipWords)
+	reply, err := session(t).Answer(live, request)
+	if err != nil || string(reply.Raw()) != hipReply {
+		t.Fatalf("Answer = %v, %v, want %s", reply, err, hipReply)
+	}
+}
+
+// TestReplayRefusesAContextAlreadyDone
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a context already cancelled gets a refusal and no reply
+//	added: 2026-12-09
+//	anti-test of: TestReplayAnswersOnAContextNotDone
 func TestReplayRefusesAContextAlreadyDone(t *testing.T) {
 	replay := session(t)
 	request := requestOf(t, contractName, stateOf(t, 0.98, 1.03), hipWords)
@@ -367,16 +536,45 @@ func TestReplayRefusesAContextAlreadyDone(t *testing.T) {
 	}
 }
 
-func TestReplayRefusesARequestWithNothingInIt(t *testing.T) {
-	replay := session(t)
-	for _, request := range unusableRequests() {
-		reply, err := replay.Answer(context.Background(), request)
-		if !refused(err) || reply != nil {
-			t.Errorf("Answer(%v) = %v, %v, want a refusal", request, reply, err)
-		}
+// TestReplayNamesItsCheckpointAndTakesNoTime
+//
+//	tests: NewRequest, Replay.Answer, Reply.Checkpoint, Reply.Elapsed
+//	behaviour: a replayed reply names the replay checkpoint and took no time
+//	added: 2026-12-11
+func TestReplayNamesItsCheckpointAndTakesNoTime(t *testing.T) {
+	reply, err := asked(t, session(t), 0.98, 1.03, hipWords)
+	if err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	if reply.Checkpoint() != model.ReplayCheckpoint || reply.Elapsed() != 0 {
+		t.Fatalf("checkpoint %q, elapsed %v", reply.Checkpoint(),
+			reply.Elapsed())
 	}
 }
 
+// TestAReplyNotFromAReplayKeepsItsOwnCheckpointAndTime
+//
+//	tests: NewReply, Reply.Checkpoint, Reply.Elapsed
+//	behaviour: a reply made with another checkpoint and a time keeps both, and is not the replay's
+//	added: 2026-12-11
+//	anti-test of: TestReplayNamesItsCheckpointAndTakesNoTime
+func TestAReplyNotFromAReplayKeepsItsOwnCheckpointAndTime(t *testing.T) {
+	// A Reply whose Checkpoint is always the replay's and whose Elapsed
+	// is always zero passes the positive, and gives them here.
+	reply := replyOf(t, hipReply, "live-checkpoint", slowAnswer)
+	if reply.Checkpoint() != "live-checkpoint" ||
+		reply.Checkpoint() == model.ReplayCheckpoint ||
+		reply.Elapsed() != slowAnswer {
+		t.Fatalf("checkpoint %q, elapsed %v", reply.Checkpoint(),
+			reply.Elapsed())
+	}
+}
+
+// TestReplayReplyIsNotChangedByItsCaller
+//
+//	tests: NewReplay, Replay.Answer, Reply.Raw
+//	behaviour: changing a replayed reply leaves the recorded one as it was
+//	added: 2026-12-09
 func TestReplayReplyIsNotChangedByItsCaller(t *testing.T) {
 	replay := session(t)
 	first, err := asked(t, replay, 0.98, 1.03, hipWords)
@@ -390,6 +588,42 @@ func TestReplayReplyIsNotChangedByItsCaller(t *testing.T) {
 	}
 }
 
+// TestReplayGivesEachRequestItsOwnReplyThatLaterAnswersLeaveAlone
+//
+//	tests: NewReplay, Replay.Answer, Reply.Raw
+//	behaviour: a reply held while other requests are answered is still its own
+//	added: 2026-12-11
+//	anti-test of: TestReplayReplyIsNotChangedByItsCaller
+func TestReplayGivesEachRequestItsOwnReplyThatLaterAnswersLeaveAlone(
+	t *testing.T) {
+	// A Replay that gives every answer in one buffer it writes over
+	// passes the positive, which asks one request and reads it again,
+	// and gives the first reply the second one's bytes here.
+	replay := session(t)
+	first, err := asked(t, replay, 0.98, 1.03, hipWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := asked(t, replay, 1.04, 1.03, shoulderWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(first.Raw()) != hipReply ||
+		string(second.Raw()) != shoulderReply {
+		t.Fatalf("first %s, second %s, want %s and %s", first.Raw(),
+			second.Raw(), hipReply, shoulderReply)
+	}
+	again, err := asked(t, replay, 0.98, 1.03, hipWords)
+	if err != nil || string(again.Raw()) != hipReply {
+		t.Fatalf("the first request asked again gave %v, %v", again, err)
+	}
+}
+
+// TestReplayOfNothingAnswersNothing
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a replay of no source holds no replies and refuses each request
+//	added: 2026-12-09
 func TestReplayOfNothingAnswersNothing(t *testing.T) {
 	replay, err := model.NewReplay(nil)
 	if err != nil {
@@ -397,6 +631,28 @@ func TestReplayOfNothingAnswersNothing(t *testing.T) {
 	}
 	reply, err := asked(t, replay, 0.98, 1.03, hipWords)
 	wantNoRecord(t, reply, err)
+}
+
+// TestReplayOfOneLineAnswersThatLine
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a replay of one line answers the request of that line
+//	added: 2026-12-11
+//	anti-test of: TestReplayOfNothingAnswersNothing
+func TestReplayOfOneLineAnswersThatLine(t *testing.T) {
+	replay, err := model.NewReplay(bytesOf(goodLine))
+	if err != nil {
+		t.Fatalf("NewReplay: %v", err)
+	}
+	state, err := contract.NewState(map[string]int{"a": 1})
+	if err != nil {
+		t.Fatalf("NewState: %v", err)
+	}
+	request := requestOf(t, contractName, state, "words")
+	reply, err := replay.Answer(context.Background(), request)
+	if err != nil || string(reply.Raw()) != emptyReply {
+		t.Fatalf("Answer = %v, %v, want %s", reply, err, emptyReply)
+	}
 }
 
 // recordLine makes one line of a recorded source from the JSON text of
@@ -437,6 +693,11 @@ func twoOfOneState(first, second string) string {
 		recordLine(`"c"`, `{"b":2,"a":1}`, second, "{}")
 }
 
+// TestNewReplayRefuses
+//
+//	tests: NewReplay
+//	behaviour: a bad line, a repeated request or a bad state makes no replay
+//	added: 2026-12-09
 func TestNewReplayRefuses(t *testing.T) {
 	for name, source := range badSources() {
 		replay, err := model.NewReplay(bytesOf(source))
@@ -476,6 +737,12 @@ func differentStates() string {
 		recordLine(`"c"`, `{"a":2}`, `"w"`, "{}")
 }
 
+// TestNewReplayAccepts
+//
+//	tests: NewReplay
+//	behaviour: blank lines, other members and other requests make a replay
+//	added: 2026-12-09
+//	anti-test of: TestNewReplayRefuses
 func TestNewReplayAccepts(t *testing.T) {
 	for name, source := range goodSources() {
 		if _, err := model.NewReplay(bytesOf(source)); err != nil {
@@ -484,6 +751,11 @@ func TestNewReplayAccepts(t *testing.T) {
 	}
 }
 
+// TestNewReplayNamesTheLineItRefused
+//
+//	tests: NewReplay
+//	behaviour: a refusal names the number of the line at fault
+//	added: 2026-12-09
 func TestNewReplayNamesTheLineItRefused(t *testing.T) {
 	_, err := model.NewReplay(bytesOf(goodLine + "\n\nnot json\n"))
 	if err == nil || !strings.Contains(err.Error(), "line 3") {
@@ -495,24 +767,64 @@ func TestNewReplayNamesTheLineItRefused(t *testing.T) {
 	}
 }
 
-func TestNewReplayMatchesAStateWrittenInAnyKeyOrder(t *testing.T) {
+// TestNewReplayNamesNoLineForASourceThatIsAllGood
+//
+//	tests: NewReplay
+//	behaviour: a source with no fault gives no refusal and a replay
+//	added: 2026-12-11
+//	anti-test of: TestNewReplayNamesTheLineItRefused
+func TestNewReplayNamesNoLineForASourceThatIsAllGood(t *testing.T) {
+	replay, err := model.NewReplay(bytesOf(goodLine + "\n\n"))
+	if err != nil || replay == nil {
+		t.Fatalf("NewReplay = %v, %v, want a replay", replay, err)
+	}
+}
+
+// keyOrderReplay is a replay of one line whose state is written with its
+// keys out of order.
+func keyOrderReplay(t *testing.T) *model.Replay {
+	t.Helper()
 	source := recordLine(`"c"`, `{"b":2,"a":1}`, `"w"`, `{"ok":true}`)
 	replay, err := model.NewReplay(bytesOf(source))
 	if err != nil {
 		t.Fatal(err)
 	}
-	live, err := contract.NewState(pair(2))
+	return replay
+}
+
+// askedPair puts the words "w" to replay under the contract "c", against
+// the state of pair with the second value given.
+func askedPair(
+	t *testing.T, replay *model.Replay, second int,
+) (*model.Reply, error) {
+	t.Helper()
+	state, err := contract.NewState(pair(second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply, err := replay.Answer(context.Background(), requestOf(t, "c", live, "w"))
+	request := requestOf(t, "c", state, "w")
+	return replay.Answer(context.Background(), request)
+}
+
+// TestNewReplayMatchesAStateWrittenInAnyKeyOrder
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a state written in another key order is still matched
+//	added: 2026-12-09
+func TestNewReplayMatchesAStateWrittenInAnyKeyOrder(t *testing.T) {
+	reply, err := askedPair(t, keyOrderReplay(t), 2)
 	if err != nil || string(reply.Raw()) != `{"ok":true}` {
 		t.Fatalf("Answer = %v, %v", reply, err)
 	}
-	other, err := contract.NewState(pair(3))
-	if err != nil {
-		t.Fatal(err)
-	}
-	reply, err = replay.Answer(context.Background(), requestOf(t, "c", other, "w"))
+}
+
+// TestNewReplayDoesNotMatchAStateWithAnotherValue
+//
+//	tests: NewReplay, Replay.Answer
+//	behaviour: a state with another value than the recorded one is no match
+//	added: 2026-12-11
+//	anti-test of: TestNewReplayMatchesAStateWrittenInAnyKeyOrder
+func TestNewReplayDoesNotMatchAStateWithAnotherValue(t *testing.T) {
+	reply, err := askedPair(t, keyOrderReplay(t), 3)
 	wantNoRecord(t, reply, err)
 }

@@ -1,11 +1,12 @@
 # Game classifies the lower-case spelling of Anthropic as a session URL.
-# These files name the public provider, its Messages API or its setting.
-# TestHostedProviderSweepKeepsSessionChecks holds every sessions exception
-# to real session checks and the single public API route.
+# These files name the public provider, its Messages API or its setting,
+# and nothing else that rule covers: no session link and no session id.
 allow cmd/slash/main.go sessions
 allow cmd/slash/rash_cloud.go sessions
+allow cmd/slash/rash_cloud_test.go sessions
 allow cmd/slash/rash_provider.go sessions
 allow cmd/slash/rash_provider_test.go sessions
 allow cmd/slash/sketch_followup_test.go sessions
 allow cmd/slash/sketch_provider_test.go sessions
 allow cmd/slash/workflow.go sessions
+allow doc/rash-render-assistant.md sessions

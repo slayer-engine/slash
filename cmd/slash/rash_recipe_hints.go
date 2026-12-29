@@ -52,10 +52,9 @@ func authorRecipeHints(brief string) string {
 		if err != nil || sample.Scene.Recipes[name] == nil {
 			continue
 		}
-		recipe, err := json.Marshal(sample.Scene.Recipes)
-		if err != nil {
-			continue
-		}
+		// The recipes were read from a registered constructor's own
+		// stanza, so they marshal; nothing a caller gives can change that.
+		recipe, _ := json.Marshal(sample.Scene.Recipes)
 		part := fmt.Sprintf("\nFor %s, merge %s into scene.recipes. Place each instance in scene.set.things with \"recipe\":%q, its own seed and position.", name, recipe, name)
 		for _, option := range constructor.Params {
 			if dispatch.Mentions(brief, option.Name) || dispatch.Mentions(brief, option.Words...) {
@@ -103,9 +102,7 @@ func constructorPlacementHint(constructor set.Constructor) (string, []string) {
 	} else if kind, err := manufacture.KindNamed(constructor.Kind); err == nil {
 		levels = manufacture.RungsOf(kind)
 	}
-	raw, err := yaml.Marshal(snippet)
-	if err != nil {
-		return "", nil
-	}
+	// The snippet was read from YAML a moment ago, so it marshals back.
+	raw, _ := yaml.Marshal(snippet)
 	return string(raw), levels
 }

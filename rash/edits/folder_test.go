@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/slayer-engine/slash/rash/edits"
@@ -54,6 +55,11 @@ func modeOf(t *testing.T, path string) os.FileMode {
 	return info.Mode().Perm()
 }
 
+// TestNewFolderOpensAFolder
+//
+//	tests: NewFolder
+//	behaviour: a path that is a folder gives a store
+//	added: 2026-12-09
 func TestNewFolderOpensAFolder(t *testing.T) {
 	store, err := edits.NewFolder(t.TempDir())
 	if err != nil || store == nil {
@@ -61,6 +67,12 @@ func TestNewFolderOpensAFolder(t *testing.T) {
 	}
 }
 
+// TestNewFolderRefusesWhatIsNotAFolder
+//
+//	tests: NewFolder
+//	behaviour: a file, a missing path, an empty path or a path under a file gives a refusal and no store
+//	added: 2026-12-09
+//	anti-test of: TestNewFolderOpensAFolder
 func TestNewFolderRefusesWhatIsNotAFolder(t *testing.T) {
 	outer := t.TempDir()
 	file := filepath.Join(outer, "plain")
@@ -83,6 +95,11 @@ func TestNewFolderRefusesWhatIsNotAFolder(t *testing.T) {
 	}
 }
 
+// TestFolderWritesThenReads
+//
+//	tests: NewFolder
+//	behaviour: a file written in a deep name reads back, privately, with its folders made privately
+//	added: 2026-12-09
 func TestFolderWritesThenReads(t *testing.T) {
 	store, root, _ := openRoot(t)
 	const name = "scenes/deep/one.yaml"
@@ -103,6 +120,11 @@ func TestFolderWritesThenReads(t *testing.T) {
 	}
 }
 
+// TestFolderWriteReplacesWhatWasThere
+//
+//	tests: NewFolder
+//	behaviour: a second write to a name replaces the first, even when the first was longer
+//	added: 2026-12-09
 func TestFolderWriteReplacesWhatWasThere(t *testing.T) {
 	store, _, _ := openRoot(t)
 	for _, text := range []string{"a long first text\n", "short\n"} {
@@ -116,6 +138,11 @@ func TestFolderWriteReplacesWhatWasThere(t *testing.T) {
 	}
 }
 
+// TestFolderAppendAddsALineEachTime
+//
+//	tests: NewFolder
+//	behaviour: each append adds one line to the file, which is made private when it is new
+//	added: 2026-12-09
 func TestFolderAppendAddsALineEachTime(t *testing.T) {
 	store, root, _ := openRoot(t)
 	for _, line := range []string{"one", "two"} {
@@ -132,6 +159,12 @@ func TestFolderAppendAddsALineEachTime(t *testing.T) {
 	}
 }
 
+// TestFolderAppendKeepsWhatWasThere
+//
+//	tests: NewFolder
+//	behaviour: an append to a file that held text keeps that text, where a write replaces it
+//	added: 2026-12-09
+//	anti-test of: TestFolderWriteReplacesWhatWasThere
 func TestFolderAppendKeepsWhatWasThere(t *testing.T) {
 	store, _, _ := openRoot(t)
 	if err := store.Write("turns.jsonl", raw("old\n")); err != nil {
@@ -146,6 +179,11 @@ func TestFolderAppendKeepsWhatWasThere(t *testing.T) {
 	}
 }
 
+// TestFolderAppendMakesMissingFolders
+//
+//	tests: NewFolder
+//	behaviour: an append under a folder that is not there makes the folder privately
+//	added: 2026-12-09
 func TestFolderAppendMakesMissingFolders(t *testing.T) {
 	store, root, _ := openRoot(t)
 	if err := store.Append("log/turns.jsonl", raw("x")); err != nil {
@@ -157,11 +195,14 @@ func TestFolderAppendMakesMissingFolders(t *testing.T) {
 }
 
 // leaving is names that would put a file outside the folder, or that
-// are not names of a place in it at all. Each is made against outer.
+// are not names of a place in it at all. Each is made against outer. The
+// second is absolute and beside outer, in the test's own temporary
+// folder, so that a refusal that failed to hold would write there and
+// nowhere else.
 func leaving(outer string) []string {
 	return []string{
 		filepath.Join(outer, "escaped"),
-		"/etc/escaped",
+		filepath.Join(filepath.Dir(outer), "escaped"),
 		"../escaped",
 		"a/../../escaped",
 		"a/..",
@@ -174,6 +215,12 @@ func leaving(outer string) []string {
 	}
 }
 
+// TestFolderRefusesNamesThatLeave
+//
+//	tests: NewFolder
+//	behaviour: absolute, parent, dot, empty and doubled-slash names are refused and make nothing
+//	added: 2026-12-09
+//	anti-test of: TestFolderAcceptsNamesThatStay
 func TestFolderRefusesNamesThatLeave(t *testing.T) {
 	store, root, outer := openRoot(t)
 	for _, name := range leaving(outer) {
@@ -188,12 +235,21 @@ func TestFolderRefusesNamesThatLeave(t *testing.T) {
 	if err != nil || len(around) != 1 || around[0].Name() != rootName {
 		t.Fatalf("nothing may be made beside the folder: %v, %v", around, err)
 	}
+	beside := filepath.Join(filepath.Dir(outer), "escaped")
+	if _, err := os.Stat(beside); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s must not be made: %v", beside, err)
+	}
 	inside, err := os.ReadDir(root)
 	if err != nil || len(inside) != 0 {
 		t.Fatalf("nothing may be made in the folder: %v, %v", inside, err)
 	}
 }
 
+// TestFolderAcceptsNamesThatStay
+//
+//	tests: NewFolder
+//	behaviour: plain, nested and dotted-but-not-parent names are written inside the folder
+//	added: 2026-12-09
 func TestFolderAcceptsNamesThatStay(t *testing.T) {
 	store, root, outer := openRoot(t)
 	names := []string{"a.yaml", "b/c.yaml", "b/d/e.yaml", "f..g", "..h", "i.."}
@@ -211,6 +267,12 @@ func TestFolderAcceptsNamesThatStay(t *testing.T) {
 	}
 }
 
+// TestFolderPassesOnWhatTheDiskRefuses
+//
+//	tests: NewFolder
+//	behaviour: a missing file, a folder read as a file or a file used as a folder is refused with the cause
+//	added: 2026-12-09
+//	anti-test of: TestFolderWritesThenReads
 func TestFolderPassesOnWhatTheDiskRefuses(t *testing.T) {
 	store, root, _ := openRoot(t)
 	if err := os.Mkdir(filepath.Join(root, "taken"), folderMode); err != nil {
@@ -220,14 +282,27 @@ func TestFolderPassesOnWhatTheDiskRefuses(t *testing.T) {
 		t.Fatalf("Write: %v", err)
 	}
 	_, missing := store.Read("absent")
-	wantRefusal(t, missing)
-	if !errors.Is(missing, os.ErrNotExist) {
-		t.Fatalf("a missing file must wrap the cause: %v", missing)
-	}
 	_, readsFolder := store.Read("taken")
-	wantRefusal(t, readsFolder)
-	wantRefusal(t, store.Write("taken", raw("x")))
-	wantRefusal(t, store.Append("taken", raw("x")))
-	wantRefusal(t, store.Write("plain/below", raw("x")))
-	wantRefusal(t, store.Append("plain/below", raw("x")))
+	refusals := []struct {
+		what  string
+		err   error
+		cause error
+	}{
+		{"a missing file read", missing, os.ErrNotExist},
+		{"a folder read", readsFolder, syscall.EISDIR},
+		{"a folder written", store.Write("taken", raw("x")), syscall.EISDIR},
+		{"a folder appended to", store.Append("taken", raw("x")),
+			syscall.EISDIR},
+		{"a file written as a folder", store.Write("plain/below", raw("x")),
+			syscall.ENOTDIR},
+		{"a file appended to as a folder", store.Append("plain/below",
+			raw("x")), syscall.ENOTDIR},
+	}
+	for _, refusal := range refusals {
+		wantRefusal(t, refusal.err)
+		if !errors.Is(refusal.err, refusal.cause) {
+			t.Errorf("%s must wrap %v: %v", refusal.what, refusal.cause,
+				refusal.err)
+		}
+	}
 }

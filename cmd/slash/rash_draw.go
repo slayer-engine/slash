@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/slayer-engine/scrith/slayerconfig"
-	"github.com/slayer-engine/slash/rash/bench"
+	"github.com/slayer-engine/slayer/door/bench"
 )
 
 // The preview's default dimensions and the most CLI output a refusal says.
@@ -18,10 +18,29 @@ const (
 	longestDrawOutput = 600
 )
 
+// previewQueue is what a preview asks of the render queue: to take one
+// request and say what Azazel acknowledged. A renderQueue is one.
+type previewQueue interface {
+	// submit writes the request for plan into folder and sends it.
+	submit(ctx context.Context, checkout string, draw renderSource,
+		plan renderPlan, folder string) (renderReceipt, error)
+}
+
 // queueDrawer sends legacy Rash previews to the shared Azazel queue.
+// The queue is found from the settings by queueOf, which is
+// renderQueueFrom when it is nil.
 type queueDrawer struct {
 	root     string
 	settings slayerconfig.Settings
+	queueOf  func(slayerconfig.Settings) (previewQueue, error)
+}
+
+// queue is the render queue the preview is sent to.
+func (drawer queueDrawer) queue() (previewQueue, error) {
+	if drawer.queueOf != nil {
+		return drawer.queueOf(drawer.settings)
+	}
+	return renderQueueFrom(drawer.settings)
 }
 
 // Draw submits a preview. A queued receipt says where its picture will be.
@@ -37,7 +56,7 @@ func (drawer queueDrawer) preview(ctx context.Context, setPath,
 	if err != nil {
 		return err
 	}
-	queue, err := renderQueueFrom(drawer.settings)
+	queue, err := drawer.queue()
 	if err != nil {
 		return err
 	}
@@ -62,7 +81,7 @@ func (drawer queueDrawer) preview(ctx context.Context, setPath,
 
 // queuedBench preserves Slayer's assessment and submits only draws.
 type queuedBench struct {
-	*bench.Slayer
+	bench.Slayer
 	drawer queueDrawer
 }
 

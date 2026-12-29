@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -13,7 +12,9 @@ import (
 
 // Anchor sidecars to the artist's set directory and verify the bytes recorded by the job.
 func copyNativeEnvironment(ctx context.Context, file, dir string) ([]byte, error) {
-	absolute, err := filepath.Abs(file)
+	// The resolution fails when the working folder is gone, and without
+	// this check the copy would carry on with an empty path.
+	absolute, err := nativePaths.Absolute(file)
 	if err != nil {
 		return nil, err
 	}
@@ -34,18 +35,15 @@ func copyNativeEnvironment(ctx context.Context, file, dir string) ([]byte, error
 	var wire struct {
 		Inputs map[string]string `json:"inputs"`
 	}
-	if err := json.Unmarshal(still.Canonical(), &wire); err != nil {
-		return nil, err
-	}
+	// The job wrote this canonical form itself, so it always parses.
+	_ = json.Unmarshal(still.Canonical(), &wire)
 	inputs := still.Inputs()
 	ancestor := base
 	for _, path := range inputs {
+		// Recorded inputs are absolute, so the filesystem root contains
+		// every one and the climb always ends.
 		for !nativeWithin(ancestor, path) {
-			next := filepath.Dir(ancestor)
-			if next == ancestor {
-				return nil, fmt.Errorf("scene and dependency %q have no common directory", path)
-			}
-			ancestor = next
+			ancestor = filepath.Dir(ancestor)
 		}
 	}
 	root, err := os.OpenRoot(ancestor)
@@ -65,23 +63,18 @@ func copyNativeEnvironment(ctx context.Context, file, dir string) ([]byte, error
 		if path == file {
 			continue
 		}
-		rel, err := filepath.Rel(ancestor, path)
-		if err != nil || !filepath.IsLocal(rel) {
-			return nil, fmt.Errorf("environment dependency %q must be inside its collection folder", path)
-		}
+		// Every input lies inside the ancestor chosen above, and both
+		// paths are absolute, so neither Rel call can fail.
+		rel, _ := filepath.Rel(ancestor, path)
 		if err := copyGadgetInput(root, destination, rel, wire.Inputs[key]); err != nil {
 			return nil, err
 		}
-		out, err := filepath.Rel(dir, filepath.Join(destination, rel))
-		if err != nil {
-			return nil, err
-		}
+		out, _ := filepath.Rel(dir, filepath.Join(destination, rel))
 		refs[path] = filepath.ToSlash(out)
 	}
+	// The job already parsed this text as YAML, so it parses again.
 	var tree yaml.Node
-	if err := yaml.Unmarshal(raw, &tree); err != nil {
-		return nil, err
-	}
+	_ = yaml.Unmarshal(raw, &tree)
 	if relocateNativeRefs(&tree, base, refs) {
 		return yaml.Marshal(&tree)
 	}

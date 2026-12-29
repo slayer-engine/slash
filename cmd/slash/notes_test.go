@@ -18,7 +18,11 @@ and hands each part to the package responsible.
 **Where it sits.** Elsewhere.
 `
 
-// TestParseDocument reads the title, and the terms and summary whole.
+// TestParseDocument
+//
+//	tests: parseDocument
+//	behaviour: the title is read, and the terms and summary whole across lines
+//	added: 2026-12-09
 func TestParseDocument(t *testing.T) {
 	got := parseDocument(sampleDocument)
 	want := document{title: "set",
@@ -30,15 +34,23 @@ func TestParseDocument(t *testing.T) {
 	}
 }
 
-// TestParseDocumentLacking: a text with no such parts gives none.
+// TestParseDocumentLacking
+//
+//	tests: parseDocument
+//	behaviour: a text with no title, terms or summary gives an empty document
+//	added: 2026-12-09
+//	anti-test of: TestParseDocument
 func TestParseDocumentLacking(t *testing.T) {
 	if got := parseDocument("just words\n"); got != (document{}) {
 		t.Fatalf("parseDocument = %+v; want none", got)
 	}
 }
 
-// TestCommentWraps: every line is a comment, none is over the width, and
-// no word is lost.
+// TestCommentWraps
+//
+//	tests: comment
+//	behaviour: wrapped text is all comment lines, none over the width, with no word lost
+//	added: 2026-12-09
 func TestCommentWraps(t *testing.T) {
 	text := strings.Repeat("manufacture makes objects from constructors ", 9)
 	made := comment(text)
@@ -57,7 +69,11 @@ func TestCommentWraps(t *testing.T) {
 	}
 }
 
-// TestNotice says the paragraph, the gap and nothing.
+// TestNotice
+//
+//	tests: notice
+//	behaviour: a folder says its paragraph, or the no-summary line, or the gap, or nothing
+//	added: 2026-12-09
 func TestNotice(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "docs/PACKAGE.md", "# docs\n\n**What it is.** Words.\n")
@@ -76,7 +92,12 @@ func TestNotice(t *testing.T) {
 	}
 }
 
-// TestNoticeGapIsOnlyGoFiles: a folder of folders is not a gap.
+// TestNoticeGapIsOnlyGoFiles
+//
+//	tests: notice, hasGoFiles
+//	behaviour: a folder that holds only folders is not a gap
+//	added: 2026-12-09
+//	anti-test of: TestNotice
 func TestNoticeGapIsOnlyGoFiles(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "parent/child/child.go", "package child\n")
@@ -85,6 +106,12 @@ func TestNoticeGapIsOnlyGoFiles(t *testing.T) {
 	}
 }
 
+// TestCommentDoesNotSplitAnOverwideWord
+//
+//	tests: comment
+//	behaviour: a single word wider than the wrap stays whole on a line of its own
+//	added: 2026-12-09
+//	anti-test of: TestCommentWraps
 func TestCommentDoesNotSplitAnOverwideWord(t *testing.T) {
 	word := strings.Repeat("字", wrapWidth)
 	want := "# first\n# " + word + "\n# last"

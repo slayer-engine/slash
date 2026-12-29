@@ -32,6 +32,28 @@ var errNoRenderQueue = errors.New("no Azazel queue configured")
 type renderQueue struct {
 	root, binary, agent, renders string
 	environment                  map[string]string
+	// startupWindow is how long a submitted job waits for a worker,
+	// pollEvery how often it looks while it waits, and statusEvery how
+	// often wait asks the ledger; zero is the default of each.
+	startupWindow, pollEvery, statusEvery time.Duration
+}
+
+// pollPeriod is the time between looks for a worker: the queue's own when
+// one is set, and dispatchPoll otherwise.
+func (queue renderQueue) pollPeriod() time.Duration {
+	if queue.pollEvery > 0 {
+		return queue.pollEvery
+	}
+	return dispatchPoll
+}
+
+// statusPeriod is the time between asks of the ledger: the queue's own
+// when one is set, and statusInterval otherwise.
+func (queue renderQueue) statusPeriod() time.Duration {
+	if queue.statusEvery > 0 {
+		return queue.statusEvery
+	}
+	return statusInterval
 }
 
 // queueRequest is the subset of the Azazel request needed for a draw.
@@ -201,10 +223,9 @@ func (queue renderQueue) submit(ctx context.Context, checkout string,
 		Command: binary, Args: append(args, plan.flags...), Directory: checkout,
 		Environment: environment, Inputs: draw.renderInputs(snapshot),
 		Lane: plan.lane, TimeoutSeconds: int64(renderLimit / time.Second)}
-	wire, err := json.Marshal(request)
-	if err != nil {
-		return renderReceipt{}, err
-	}
+	// A request holds only strings, numbers and string maps, which
+	// always encode.
+	wire, _ := json.Marshal(request)
 	path := filepath.Join(folder, "request.json")
 	if err := os.WriteFile(path, wire, fileMode); err != nil {
 		return renderReceipt{}, err
@@ -282,7 +303,7 @@ func receiptFor(out []byte, sequence uint64) (renderReceipt, error) {
 func (queue renderQueue) wait(ctx context.Context, receipt renderReceipt) (renderReceipt, error) {
 	ctx, stop := context.WithTimeout(ctx, renderLimit)
 	defer stop()
-	tick := time.NewTicker(statusInterval)
+	tick := time.NewTicker(queue.statusPeriod())
 	defer tick.Stop()
 	for receipt.State == "queued" || receipt.State == "running" {
 		select {

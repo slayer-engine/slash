@@ -1,0 +1,11 @@
+# slash's branding. firehouse build makes it, and firehouse guide says how.
+house: slayer-engine
+name: slash
+tagline:
+  - all of it, from a terminal.
+tags: [go, shell, taxa, rash]
+# scene.png is banner/banner.yaml, drawn by slayer. some of what stands in it comes with
+# the next release of manufactory.
+scene: doc/media/scene.png
+lettering: doc/media/banner.svg
+banner: doc/media/banner.png

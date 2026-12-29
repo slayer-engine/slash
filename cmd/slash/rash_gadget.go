@@ -59,10 +59,9 @@ func gadgetPlacements(document *setdoc.Document, scene *set.Set) []placedGadget 
 		if file == "" {
 			continue
 		}
-		selector, err := setdoc.NewPath(append(prefix, "component")...)
-		if err != nil {
-			continue
-		}
+		// A file path or a name path was built from this prefix above, so
+		// no key of it is empty and the component path cannot fail.
+		selector, _ := setdoc.NewPath(append(prefix, "component")...)
 		mode, _ := document.Text(selector)
 		if mode == "" {
 			mode = "assembled"
@@ -143,7 +142,7 @@ func (loop *rashLoop) gadgetCommand(ctx context.Context, line string) bool {
 		fmt.Fprintln(loop.out, handEdited)
 	}
 	document := loop.session.Document()
-	scene, err := set.Read(document.Name(), document.Bytes())
+	scene, err := setReader.Read(document.Name(), document.Bytes())
 	if err != nil {
 		if explicit {
 			loop.rashMessage(roleError, err.Error())

@@ -195,6 +195,9 @@ func (inside *shell) enter(here interp.HandlerContext, shown view) []string {
 	if _, _, inView := inside.viewAt(here.Dir); !inView {
 		inside.saved = here.Dir
 	}
+	if taxa, isTaxa := shown.(*taxaView); isTaxa {
+		taxa.lookup.tell(inside.refusalsTo(here.Stderr))
+	}
 	return []string{changeDirectory, mount(shown)}
 }
 

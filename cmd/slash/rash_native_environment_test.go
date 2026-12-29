@@ -12,6 +12,11 @@ import (
 
 const openWaterDayBrief = "Stage one surfaced orca beside one wooden sampan on the open sea in daylight, with clear separation and both subjects plainly visible from a side-quarter view."
 
+// TestNativeEnvironmentCues
+//
+//	tests: nativeEnvironmentFor
+//	behaviour: open water, dry studio, day and night are read from the words of a brief
+//	added: 2026-12-09
 func TestNativeEnvironmentCues(t *testing.T) {
 	for _, example := range []struct {
 		brief string
@@ -30,6 +35,11 @@ func TestNativeEnvironmentCues(t *testing.T) {
 	}
 }
 
+// TestNativeEnvironmentFiltersAuthoredDaylightAndPublishesStagedNames
+//
+//	tests: nativeCard, shortlistNative, nativePromptEvidence, readNativeSelection
+//	behaviour: only sets with matching authored facts are offered, and staged names cannot be reused
+//	added: 2026-12-09
 func TestNativeEnvironmentFiltersAuthoredDaylightAndPublishesStagedNames(t *testing.T) {
 	root, err := os.OpenRoot("testdata")
 	if err != nil {
@@ -106,7 +116,15 @@ func TestNativeEnvironmentFiltersAuthoredDaylightAndPublishesStagedNames(t *test
 	}
 }
 
+// TestNativeEnvironmentRechecksSourceBeforeComposition
+//
+//	tests: executeNativePlan, checkNativeEnvironment
+//	behaviour: catalogue evidence that no longer matches the scene source is refused before composing
+//	added: 2026-12-09
+//	anti-test of: TestNativeEnvironmentFiltersAuthoredDaylightAndPublishesStagedNames
 func TestNativeEnvironmentRechecksSourceBeforeComposition(t *testing.T) {
+	// A broken implementation that trusts the catalogue card alone
+	// passes the filter test and composes a stale scene here.
 	raw, err := os.ReadFile("testdata/clay-ball.yaml")
 	if err != nil {
 		t.Fatal(err)

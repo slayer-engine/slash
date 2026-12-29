@@ -28,7 +28,7 @@ func handedWorkloads(t *testing.T) []pzm.CPUWorkload {
 	put(t, root, "original.yaml", string(sets.ClayBall()))
 	candidate := clayBall(t)
 	candidate["scene"].(map[string]any)["name"] = "new showing"
-	fixtureSketchFollowup(t, root, answerJSON(t, candidate, []string{}))
+	mockedFollowup(t, root, answerJSON(t, candidate, []string{}))
 	put(t, root, "tools/game", "#!/bin/sh\n"+spin+"\n")
 	if err := os.Chmod(filepath.Join(root, "tools", "game"), 0o700); err != nil {
 		t.Fatal(err)

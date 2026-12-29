@@ -31,6 +31,21 @@ const (
 	preservedFailedLine = "shape ok, bounds ok, read ok, assess ok, " +
 		"preserved failed [b], meaning not verified"
 
+	// targetName is the name of the verdict a target mismatch adds.
+	targetName = "requested target"
+
+	// targetDetail is what a target mismatch in these tests says.
+	targetDetail = "asked for four, got five"
+
+	// targetLine is the passed turn after a target mismatch.
+	targetLine = "shape ok, bounds ok, read ok, assess ok, preserved ok, " +
+		"requested target failed [asked for four, got five], " +
+		"meaning not verified"
+
+	// wholeSetLine is the passed turn as a whole-set report prints it.
+	wholeSetLine = "shape ok, bounds ok, read ok, assess ok, " +
+		"meaning not verified"
+
 	// unreadable is a set file whose value cannot be read as a value:
 	// its binary text is not base64.
 	unreadable = "a: !!binary \"***\"\n"
@@ -107,8 +122,11 @@ func expectLine(t *testing.T, report *check.Report, want string) {
 	}
 }
 
-// TestCheckPasses says a turn that reads, assesses and changes only what
-// is allowed passes, with the reader asked before the assessor.
+// TestCheckPasses
+//
+//	tests: Checker.Check, Report.Applied
+//	behaviour: a turn that reads, assesses and changes only allowed paths passes
+//	added: 2026-12-09
 func TestCheckPasses(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -121,8 +139,12 @@ func TestCheckPasses(t *testing.T) {
 	}
 }
 
-// TestAntiCheckPasses says the same turn with nothing allowed fails
-// preserved, is not applied, and still reads and assesses once.
+// TestAntiCheckPasses
+//
+//	tests: Checker.Check, Report.Applied
+//	behaviour: the same turn with nothing allowed fails preserved, not applied
+//	added: 2026-12-09
+//	anti-test of: TestCheckPasses
 func TestAntiCheckPasses(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -135,8 +157,11 @@ func TestAntiCheckPasses(t *testing.T) {
 	}
 }
 
-// TestCheckReadFails says a scene slayer will not read fails read, and
-// the assessor is never called.
+// TestCheckReadFails
+//
+//	tests: Checker.Check
+//	behaviour: a scene slayer will not read fails read and is never assessed
+//	added: 2026-12-09
 func TestCheckReadFails(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -150,8 +175,12 @@ func TestCheckReadFails(t *testing.T) {
 	}
 }
 
-// TestAntiCheckReadFails says the same turn, read now passing, calls
-// the assessor once and assesses.
+// TestAntiCheckReadFails
+//
+//	tests: Checker.Check
+//	behaviour: the same turn with read passing calls the assessor once
+//	added: 2026-12-09
+//	anti-test of: TestCheckReadFails
 func TestAntiCheckReadFails(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -161,8 +190,11 @@ func TestAntiCheckReadFails(t *testing.T) {
 	expectLine(t, report, passedLine)
 }
 
-// TestCheckAssessFails says an assessor that refuses fails assess with
-// its text, and preserved is still worked out.
+// TestCheckAssessFails
+//
+//	tests: Checker.Check, Report.Applied
+//	behaviour: an assessor that refuses fails assess with its text
+//	added: 2026-12-09
 func TestCheckAssessFails(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -176,8 +208,12 @@ func TestCheckAssessFails(t *testing.T) {
 	}
 }
 
-// TestAntiCheckAssessFails says the same turn, assessor now content, is
-// applied.
+// TestAntiCheckAssessFails
+//
+//	tests: Checker.Check, Report.Applied
+//	behaviour: the same turn with the assessor content is applied
+//	added: 2026-12-09
+//	anti-test of: TestCheckAssessFails
 func TestAntiCheckAssessFails(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -189,8 +225,11 @@ func TestAntiCheckAssessFails(t *testing.T) {
 	}
 }
 
-// TestCheckPreservedFails says a change at a path that is not allowed
-// fails preserved and names the path.
+// TestCheckPreservedFails
+//
+//	tests: Checker.Check
+//	behaviour: a change at a path not allowed fails preserved and names it
+//	added: 2026-12-09
 func TestCheckPreservedFails(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -200,8 +239,12 @@ func TestCheckPreservedFails(t *testing.T) {
 	expectLine(t, report, preservedFailedLine)
 }
 
-// TestAntiCheckPreservedFails says the same change at an allowed path
-// passes preserved.
+// TestAntiCheckPreservedFails
+//
+//	tests: Checker.Check
+//	behaviour: the same change at an allowed path passes preserved
+//	added: 2026-12-09
+//	anti-test of: TestCheckPreservedFails
 func TestAntiCheckPreservedFails(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -211,8 +254,11 @@ func TestAntiCheckPreservedFails(t *testing.T) {
 	expectLine(t, report, passedLine)
 }
 
-// TestCheckPreservedNamesEveryPath says the offending paths are given
-// sorted and comma-separated, and only the offending ones.
+// TestCheckPreservedNamesEveryPath
+//
+//	tests: Checker.Check, Verdict.Detail
+//	behaviour: offending paths are named sorted and comma-separated
+//	added: 2026-12-09
 func TestCheckPreservedNamesEveryPath(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -225,8 +271,12 @@ func TestCheckPreservedNamesEveryPath(t *testing.T) {
 	}
 }
 
-// TestAntiCheckPreservedNamesEveryPath says with b allowed, only c is
-// named.
+// TestAntiCheckPreservedNamesEveryPath
+//
+//	tests: Checker.Check, Verdict.Detail
+//	behaviour: with b allowed, only c is named
+//	added: 2026-12-09
+//	anti-test of: TestCheckPreservedNamesEveryPath
 func TestAntiCheckPreservedNamesEveryPath(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -239,8 +289,11 @@ func TestAntiCheckPreservedNamesEveryPath(t *testing.T) {
 	}
 }
 
-// TestCheckPreservedWithoutRead says preserved is worked out when read
-// failed, because it does not need slayer.
+// TestCheckPreservedWithoutRead
+//
+//	tests: Checker.Check
+//	behaviour: preserved is still worked out when read failed
+//	added: 2026-12-09
 func TestCheckPreservedWithoutRead(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -253,8 +306,12 @@ func TestCheckPreservedWithoutRead(t *testing.T) {
 	expectLine(t, report, want)
 }
 
-// TestAntiCheckPreservedWithoutRead says the same turn with b allowed
-// leaves preserved passed while read still fails.
+// TestAntiCheckPreservedWithoutRead
+//
+//	tests: Checker.Check
+//	behaviour: with b allowed preserved passes while read still fails
+//	added: 2026-12-09
+//	anti-test of: TestCheckPreservedWithoutRead
 func TestAntiCheckPreservedWithoutRead(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -265,8 +322,11 @@ func TestAntiCheckPreservedWithoutRead(t *testing.T) {
 	expectLine(t, report, readFailedLine)
 }
 
-// TestCheckAllowedButUnchanged says a path that is allowed and did not
-// change is not a failure, and a scene against itself changes nothing.
+// TestCheckAllowedButUnchanged
+//
+//	tests: Checker.Check
+//	behaviour: an allowed path that did not change is no failure
+//	added: 2026-12-09
 func TestCheckAllowedButUnchanged(t *testing.T) {
 	rigged := newRig(t)
 	before, _ := turn(t)
@@ -278,8 +338,12 @@ func TestCheckAllowedButUnchanged(t *testing.T) {
 	}
 }
 
-// TestAntiCheckAllowedButUnchanged says one change, with nothing
-// allowed, is a failure.
+// TestAntiCheckAllowedButUnchanged
+//
+//	tests: Checker.Check
+//	behaviour: one change with nothing allowed is a failure
+//	added: 2026-12-09
+//	anti-test of: TestCheckAllowedButUnchanged
 func TestAntiCheckAllowedButUnchanged(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -289,8 +353,11 @@ func TestAntiCheckAllowedButUnchanged(t *testing.T) {
 	expectLine(t, report, preservedFailedLine)
 }
 
-// TestCheckMeaningIsNeverPassed says meaning is not verified whether
-// the turn passed or failed, and has no say in whether it applies.
+// TestCheckMeaningIsNeverPassed
+//
+//	tests: Checker.Check, Verdict.Standing
+//	behaviour: meaning is not verified whether the turn passed or failed
+//	added: 2026-12-09
 func TestCheckMeaningIsNeverPassed(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -306,9 +373,12 @@ func TestCheckMeaningIsNeverPassed(t *testing.T) {
 	}
 }
 
-// TestAntiCheckMeaningIsNeverPassed says the five verdicts before
-// meaning are the ones that decide: change one to failed and the turn
-// is not applied, with meaning as it was.
+// TestAntiCheckMeaningIsNeverPassed
+//
+//	tests: Checker.Check, Report.Applied
+//	behaviour: only the first five verdicts decide, meaning never blocks
+//	added: 2026-12-09
+//	anti-test of: TestCheckMeaningIsNeverPassed
 func TestAntiCheckMeaningIsNeverPassed(t *testing.T) {
 	rigged := newRig(t)
 	before, after := turn(t)
@@ -318,11 +388,20 @@ func TestAntiCheckMeaningIsNeverPassed(t *testing.T) {
 	if !report.Applied() {
 		t.Error("meaning not verified stopped a turn that passed")
 	}
+	failing := newRig(t)
+	expectRead(t, failing.reader, after, nil, 1)
+	expectAssess(failing.assessor, after, nil, 1)
+	blocked := mustCheck(t, failing, before, after, paths())
+	if blocked.Applied() {
+		t.Error("a failed preserved did not stop the turn")
+	}
 }
 
-// TestCheckErrorsWhenNotComparable says a document whose values cannot
-// be read stops the check with an error and no report, before the
-// reader or the assessor is called.
+// TestCheckErrorsWhenNotComparable
+//
+//	tests: Checker.Check
+//	behaviour: scenes that cannot be compared give an error and no report
+//	added: 2026-12-09
 func TestCheckErrorsWhenNotComparable(t *testing.T) {
 	for _, name := range []string{"before", "after"} {
 		rigged := newRig(t)
@@ -342,8 +421,12 @@ func TestCheckErrorsWhenNotComparable(t *testing.T) {
 	}
 }
 
-// TestAntiCheckErrorsWhenNotComparable says the same two documents with
-// readable values are compared and give a report and no error.
+// TestAntiCheckErrorsWhenNotComparable
+//
+//	tests: Checker.Check
+//	behaviour: scenes with readable values are compared, a report and no error
+//	added: 2026-12-09
+//	anti-test of: TestCheckErrorsWhenNotComparable
 func TestAntiCheckErrorsWhenNotComparable(t *testing.T) {
 	rigged := newRig(t)
 	sound := mustDocument(t, readable)
@@ -353,4 +436,94 @@ func TestAntiCheckErrorsWhenNotComparable(t *testing.T) {
 	if report == nil || err != nil {
 		t.Errorf("Check = %v, %v, want a report", report, err)
 	}
+}
+
+// checkedReport is the report of the turn b went from 2 to 5 with the
+// reader and assessor content, given allowed.
+func checkedReport(t *testing.T, allowed []string) *check.Report {
+	t.Helper()
+	rigged := newRig(t)
+	before, after := turn(t)
+	expectRead(t, rigged.reader, after, nil, 1)
+	expectAssess(rigged.assessor, after, nil, 1)
+	return mustCheck(t, rigged, before, after, allowed)
+}
+
+// TestTargetMismatchFailsBeforeMeaning
+//
+//	tests: Report.TargetMismatch, Report.Applied, Report.Line
+//	behaviour: a target mismatch adds a failed verdict before meaning
+//	added: 2026-12-11
+func TestTargetMismatchFailsBeforeMeaning(t *testing.T) {
+	mismatch := checkedReport(t, paths("b")).TargetMismatch(targetDetail)
+	verdicts := mismatch.Verdicts()
+	if len(verdicts) != verdictCount+1 {
+		t.Fatalf("verdicts = %d, want %d", len(verdicts), verdictCount+1)
+	}
+	added := verdicts[verdictCount-1]
+	if added.Name() != targetName || added.Standing() != check.Failed ||
+		added.Detail() != targetDetail {
+		t.Errorf("added verdict = %s %v %q",
+			added.Name(), added.Standing(), added.Detail())
+	}
+	last := verdicts[verdictCount]
+	if last.Name() != check.Meaning || last.Standing() != check.NotVerified {
+		t.Errorf("last verdict = %s %v", last.Name(), last.Standing())
+	}
+	if mismatch.Applied() {
+		t.Error("a turn that contradicted its target was applied")
+	}
+	expectLine(t, mismatch, targetLine)
+}
+
+// TestAntiTargetMismatchLeavesTheReportAlone
+//
+//	tests: Report.TargetMismatch, Report.Applied, Report.Line
+//	behaviour: the report mismatched is left as it was, and a detail is kept
+//	added: 2026-12-11
+//	anti-test of: TestTargetMismatchFailsBeforeMeaning
+func TestAntiTargetMismatchLeavesTheReportAlone(t *testing.T) {
+	report := checkedReport(t, paths("b"))
+	first := report.TargetMismatch(targetDetail)
+	second := report.TargetMismatch("another detail")
+	if first.Line() == second.Line() {
+		t.Errorf("two details gave one line, %q", first.Line())
+	}
+	expectLine(t, report, passedLine)
+	if !report.Applied() || len(report.Verdicts()) != verdictCount {
+		t.Error("TargetMismatch changed the report it was called on")
+	}
+}
+
+// TestForWholeSetDropsAPassedPreservation
+//
+//	tests: Report.ForWholeSet, Report.Applied, Report.Line
+//	behaviour: a whole-set report has no preserved verdict when it passed
+//	added: 2026-12-11
+func TestForWholeSetDropsAPassedPreservation(t *testing.T) {
+	report := checkedReport(t, paths("b"))
+	whole := report.ForWholeSet()
+	expectLine(t, whole, wholeSetLine)
+	if !whole.Applied() {
+		t.Error("a whole-set report that passed was not applied")
+	}
+	if len(report.Verdicts()) != verdictCount {
+		t.Error("ForWholeSet changed the report it was called on")
+	}
+}
+
+// TestAntiForWholeSetKeepsOtherPreservations
+//
+//	tests: Report.ForWholeSet, Report.Applied, Report.Line
+//	behaviour: a failed or not-run preserved verdict stays in a whole-set report
+//	added: 2026-12-11
+//	anti-test of: TestForWholeSetDropsAPassedPreservation
+func TestAntiForWholeSetKeepsOtherPreservations(t *testing.T) {
+	failedWhole := checkedReport(t, paths()).ForWholeSet()
+	expectLine(t, failedWhole, preservedFailedLine)
+	if failedWhole.Applied() {
+		t.Error("a whole-set report with a failure was applied")
+	}
+	declined := check.NewDeclined()
+	expectLine(t, declined.ForWholeSet(), declined.Line())
 }

@@ -21,6 +21,11 @@ ops:
 const testArchDesign = `{"grid":[26,8,24],"opening":[14,11,8],"arch_rgb":[200,148,52],"pillar_rgb":[34,92,181]}`
 const testArchRequest = "Make a voxel arch of golden stone with an opening all the way through and two blue pillars."
 
+// TestVoxelArchUsesTypedRepairAndPublishesNativeFiles
+//
+//	tests: rashSession.sketchVoxelArch, rashSession.finishVoxelArch, readVoxelArch, compileVoxelArch
+//	behaviour: an arch request is repaired from typed parameters and published as native files
+//	added: 2026-12-09
 func TestVoxelArchUsesTypedRepairAndPublishesNativeFiles(t *testing.T) {
 	chat, model, drawer, messages := opened(t)
 	asked := request{words: testArchRequest}
@@ -65,7 +70,15 @@ func TestVoxelArchUsesTypedRepairAndPublishesNativeFiles(t *testing.T) {
 	wants(t, messages.String(), "Model design", "26 × 8 × 24", "through-opening", "Preview skipped")
 }
 
+// TestVoxelArchVerifierRefusesAPlugAndLostPaint
+//
+//	tests: verifyVoxelArch
+//	behaviour: a blocked opening, a lost paint and a wrong grid are refused by the verifier
+//	added: 2026-12-09
+//	anti-test of: TestVoxelArchUsesTypedRepairAndPublishesNativeFiles
 func TestVoxelArchVerifierRefusesAPlugAndLostPaint(t *testing.T) {
+	// A broken implementation that publishes every compiled arch passes
+	// the publishing test, whose arch is sound, and fails here.
 	design, err := readVoxelArch(testArchDesign, true)
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +105,11 @@ func TestVoxelArchVerifierRefusesAPlugAndLostPaint(t *testing.T) {
 	}
 }
 
+// TestVoxelArchCanHaveATallCrown
+//
+//	tests: compileVoxelArch, voxelArchDesign.check
+//	behaviour: an arch with a tall crown compiles and passes its own verifier
+//	added: 2026-12-09
 func TestVoxelArchCanHaveATallCrown(t *testing.T) {
 	reply := `{"grid":[30,10,40],"opening":[14,10,7],"arch_rgb":[192,130,45],"pillar_rgb":[40,80,165]}`
 	design, err := readVoxelArch(reply, true)
@@ -107,7 +125,15 @@ func TestVoxelArchCanHaveATallCrown(t *testing.T) {
 	}
 }
 
+// TestVoxelArchRejectsMalformedOrImpossibleChoices
+//
+//	tests: readVoxelArch, voxelArchDesign.check
+//	behaviour: malformed JSON and impossible arch parameters are refused
+//	added: 2026-12-09
+//	anti-test of: TestVoxelArchCanHaveATallCrown
 func TestVoxelArchRejectsMalformedOrImpossibleChoices(t *testing.T) {
+	// A broken implementation that accepts any parameters passes the
+	// tall-crown test, whose parameters are valid, and fails here.
 	for _, trial := range []string{
 		strings.Replace(testArchDesign, "[26,8,24]", "[50,8,24]", 1),
 		strings.Replace(testArchDesign, "[14,11,8]", "[24,11,8]", 1),
@@ -128,6 +154,11 @@ func TestVoxelArchRejectsMalformedOrImpossibleChoices(t *testing.T) {
 	}
 }
 
+// TestTypedVoxelArchSelectsOnlyAPositiveArchSubject
+//
+//	tests: wantsVoxelArch, rashSession.voxelRequest
+//	behaviour: a request for a voxel arch selects the typed route and an unrelated or negated one does not
+//	added: 2026-12-09
 func TestTypedVoxelArchSelectsOnlyAPositiveArchSubject(t *testing.T) {
 	for _, example := range []string{testArchRequest, "An ice voxel arch with a through-opening",
 		"Design a low wide voxel archway in purple brick", "make a gold voxel arch with blue pillars"} {
@@ -146,6 +177,11 @@ func TestTypedVoxelArchSelectsOnlyAPositiveArchSubject(t *testing.T) {
 	}
 }
 
+// TestVoxelSketchKeepsTheGeneralCarveProtocol
+//
+//	tests: rashSession.sketchVoxels, readVoxelDesign, rashSession.saveVoxelDesign
+//	behaviour: a general voxel request is drawn from the model's carve spec
+//	added: 2026-12-09
 func TestVoxelSketchKeepsTheGeneralCarveProtocol(t *testing.T) {
 	chat, model, drawer, _ := opened(t)
 	asked := request{words: "Make a voxel owl beside an arch"}
@@ -156,7 +192,15 @@ func TestVoxelSketchKeepsTheGeneralCarveProtocol(t *testing.T) {
 	}
 }
 
+// TestVoxelSketchRejectsEmptyOversizedAndFileInputs
+//
+//	tests: rashSession.sketchVoxels, readVoxelDesign
+//	behaviour: an empty request, an oversized spec and a spec that names a file are refused
+//	added: 2026-12-09
+//	anti-test of: TestVoxelSketchKeepsTheGeneralCarveProtocol
 func TestVoxelSketchRejectsEmptyOversizedAndFileInputs(t *testing.T) {
+	// A broken implementation that draws whatever the model returns
+	// passes the carve test, whose spec is sound, and fails here.
 	for _, spec := range []string{
 		strings.Replace(testVoxelBlock, "[12, 6, 12]", "[128, 6, 12]", 1),
 		testVoxelBlock + "  - carve: {box: {min: [0, 0, 0], max: [12, 6, 12]}}\n",

@@ -11,6 +11,11 @@ import (
 
 const voxelTreadsTest = `{"width":2,"run":"east","treads":[[2,2,225,40,32],[3,4,240,200,36],[1,6,35,80,200]]}`
 
+// TestVoxelTreadsCompileAllFourAscents
+//
+//	tests: readVoxelTreads, readVoxelTread, carveVoxelTreads
+//	behaviour: treads compile into a carve spec for an ascent in each of the four directions
+//	added: 2026-12-09
 func TestVoxelTreadsCompileAllFourAscents(t *testing.T) {
 	for _, direction := range []string{"east", "west", "north", "south"} {
 		t.Run(direction, func(t *testing.T) {
@@ -69,6 +74,11 @@ func TestVoxelTreadsCompileAllFourAscents(t *testing.T) {
 	}
 }
 
+// TestVoxelTreadsPreserveRepeatedColors
+//
+//	tests: readVoxelTreads, carveVoxelTreads
+//	behaviour: a color used by several treads keeps one palette entry
+//	added: 2026-12-09
 func TestVoxelTreadsPreserveRepeatedColors(t *testing.T) {
 	reply := strings.Replace(voxelTreadsTest, "35,80,200", "225,40,32", 1)
 	native, file, err := readVoxelTreads("```json\n" + reply + "\n```")
@@ -81,7 +91,15 @@ func TestVoxelTreadsPreserveRepeatedColors(t *testing.T) {
 	}
 }
 
+// TestVoxelTreadsRejectMalformedPlans
+//
+//	tests: readVoxelTreads, readVoxelTread
+//	behaviour: malformed, oversized and non-rising treads plans are refused
+//	added: 2026-12-09
+//	anti-test of: TestVoxelTreadsCompileAllFourAscents
 func TestVoxelTreadsRejectMalformedPlans(t *testing.T) {
+	// A broken implementation that compiles any treads passes the
+	// compile test, whose plans are sound, and fails here.
 	for _, mutate := range []struct{ from, to string }{
 		{`"width":2`, `"width":1`}, {`"width":2`, `"width":65`},
 		{`"width":2`, `"width":2.0`}, {`"width":2`, `"width":null`},
@@ -102,7 +120,15 @@ func TestVoxelTreadsRejectMalformedPlans(t *testing.T) {
 	}
 }
 
+// TestVoxelTreadsSixteenTierLimit
+//
+//	tests: readVoxelTreads
+//	behaviour: sixteen tiers are accepted and a seventeenth is refused
+//	added: 2026-12-09
+//	anti-test of: TestVoxelTreadsPreserveRepeatedColors
 func TestVoxelTreadsSixteenTierLimit(t *testing.T) {
+	// A broken implementation that deduplicates colours by refusing
+	// tall stairs passes the colours test and fails at the limit here.
 	var rows []string
 	for height := 1; height <= 17; height++ {
 		rows = append(rows, fmt.Sprintf("[1,%d,20,50,90]", height))

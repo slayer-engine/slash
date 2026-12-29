@@ -2,12 +2,11 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -50,7 +49,7 @@ func completing(t *testing.T, root, dir string) *completer {
 		t.Fatal(err)
 	}
 	inside.views = []view{taxaViewOf(root, []string{"orca", "fir", "stray"},
-		fixtureOwner)}
+		fixtureOwner, fixtureLookup(t, root))}
 	inside.paint = rolesPainter(t, colorprofile.TrueColor, darkGround)
 	done := inside.completer()
 	done.here = func() string { return dir }
@@ -90,6 +89,12 @@ func texts(found []option) []string {
 	return words
 }
 
+// TestTheFirstWordCompletesFromCommands
+//
+//	tests: completer.commands, completer.completions
+//	behaviour: the first word completes from slash's own commands and turtle's programs
+//	added: 2026-12-09
+//
 // TestTheFirstWordCompletesFromCommands: one match is the one offered; the
 // commands are slash's own and turtle's.
 func TestTheFirstWordCompletesFromCommands(t *testing.T) {
@@ -107,6 +112,13 @@ func TestTheFirstWordCompletesFromCommands(t *testing.T) {
 	}
 }
 
+// TestNothingIsCompletedThatIsNotACommand
+//
+//	tests: completer.commands
+//	behaviour: a word no command starts with, or a program only on PATH, is not offered
+//	added: 2026-12-09
+//	anti-test of: TestTheFirstWordCompletesFromCommands
+//
 // TestNothingIsCompletedThatIsNotACommand is the anti-test: a word no
 // command starts with is left, and a program that is only on PATH is not
 // offered.
@@ -126,6 +138,12 @@ func TestNothingIsCompletedThatIsNotACommand(t *testing.T) {
 	}
 }
 
+// TestLaterWordsAreInsideTheCheckoutPaths
+//
+//	tests: fileOptions, completer.arguments
+//	behaviour: later words complete to checkout paths, folders with a slash, files with a space
+//	added: 2026-12-09
+//
 // TestLaterWordsAreInsideTheCheckoutPaths: a folder gets a slash and no
 // space, a file a space, hidden names and names with a space are not
 // offered, and a word not found is left.
@@ -152,8 +170,12 @@ func TestLaterWordsAreInsideTheCheckoutPaths(t *testing.T) {
 	}
 }
 
-// TestAHiddenNameIsOfferedToAWordThatStartsWithADot is the anti-test of
-// the hidden names above.
+// TestAHiddenNameIsOfferedToAWordThatStartsWithADot
+//
+//	tests: fileOptions
+//	behaviour: hidden names are offered when the word being completed starts with a dot
+//	added: 2026-12-09
+//	anti-test of: TestLaterWordsAreInsideTheCheckoutPaths
 func TestAHiddenNameIsOfferedToAWordThatStartsWithADot(t *testing.T) {
 	root, _ := completionFixture(t)
 	done := completing(t, root, root)
@@ -164,6 +186,12 @@ func TestAHiddenNameIsOfferedToAWordThatStartsWithADot(t *testing.T) {
 	}
 }
 
+// TestNothingOutsideTheCheckoutIsOffered
+//
+//	tests: fileOptions, belowTop
+//	behaviour: words above the root, absolute words and links that lead out are not completed
+//	added: 2026-12-09
+//
 // TestNothingOutsideTheCheckoutIsOffered: a word above the root, an
 // absolute one, and a link that leads out are not completed, and the
 // outside file is never named.
@@ -178,6 +206,13 @@ func TestNothingOutsideTheCheckoutIsOffered(t *testing.T) {
 	}
 }
 
+// TestWhatIsInsideIsOfferedBelowAndAboveTheDirectory
+//
+//	tests: fileOptions, belowTop
+//	behaviour: links that stay inside and words that go up within the checkout are completed
+//	added: 2026-12-09
+//	anti-test of: TestNothingOutsideTheCheckoutIsOffered
+//
 // TestWhatIsInsideIsOfferedBelowAndAboveTheDirectory is the anti-test: a
 // link that stays inside is offered, and a word that goes up is offered
 // from a folder, as long as it stays in the checkout.
@@ -196,6 +231,12 @@ func TestWhatIsInsideIsOfferedBelowAndAboveTheDirectory(t *testing.T) {
 	}
 }
 
+// TestAWordInsideAViewCompletesFromItsFoldersAndItems
+//
+//	tests: viewOptions, entryOption
+//	behaviour: inside a view words complete from its folders and items, as ls shows them
+//	added: 2026-12-09
+//
 // TestAWordInsideAViewCompletesFromItsFoldersAndItems: as ls shows them,
 // a folder with its slash, an item with a space, in the view's own
 // words and through a path inside it.
@@ -217,6 +258,13 @@ func TestAWordInsideAViewCompletesFromItsFoldersAndItems(t *testing.T) {
 	}
 }
 
+// TestAViewDoesNotOfferWhatIsNotInIt
+//
+//	tests: viewOptions
+//	behaviour: inside a view other taxa's items, checkout files and words above the top are not offered
+//	added: 2026-12-09
+//	anti-test of: TestAWordInsideAViewCompletesFromItsFoldersAndItems
+//
 // TestAViewDoesNotOfferWhatIsNotInIt is the anti-test: a constructor of
 // another taxon, the checkout's own files, and a word that goes above the
 // view's top, are not offered inside it.
@@ -247,6 +295,12 @@ func parameterWords(t *testing.T, done *completer, dir, item string) []string {
 	return words
 }
 
+// TestAfterAConstructorAWordWithDashesCompletesItsParameters
+//
+//	tests: parameterOptions
+//	behaviour: after a constructor a word with dashes completes its parameters, narrowed by prefix
+//	added: 2026-12-09
+//
 // TestAfterAConstructorAWordWithDashesCompletesItsParameters: the
 // parameter names are those of its long listing, and a prefix narrows them.
 func TestAfterAConstructorAWordWithDashesCompletesItsParameters(t *testing.T) {
@@ -267,6 +321,13 @@ func TestAfterAConstructorAWordWithDashesCompletesItsParameters(t *testing.T) {
 	}
 }
 
+// TestParametersAreOnlyOfferedAfterAConstructor
+//
+//	tests: parameterOptions
+//	behaviour: parameters are not offered for a word without dashes, another command or an absent item
+//	added: 2026-12-09
+//	anti-test of: TestAfterAConstructorAWordWithDashesCompletesItsParameters
+//
 // TestParametersAreOnlyOfferedAfterAConstructor is the anti-test: with a
 // word that has no dashes, after another command, for a constructor that
 // is not here, and outside a view, nothing is offered.
@@ -286,6 +347,12 @@ func TestParametersAreOnlyOfferedAfterAConstructor(t *testing.T) {
 	}
 }
 
+// TestUnsafeWordsAreNotCompleted
+//
+//	tests: completer.completions, completer.options
+//	behaviour: a word with a quote, an escape or an expansion is left to the shell
+//	added: 2026-12-09
+//
 // TestUnsafeWordsAreNotCompleted: a word with a quote, an escape or an
 // expansion is the shell's to read, and is left alone.
 func TestUnsafeWordsAreNotCompleted(t *testing.T) {
@@ -299,6 +366,12 @@ func TestUnsafeWordsAreNotCompleted(t *testing.T) {
 	}
 }
 
+// TestTheWordBeforeTheCursorIsTheOneCompleted
+//
+//	tests: completer.completions
+//	behaviour: with the cursor mid-line the candidates are for the word before the cursor
+//	added: 2026-12-09
+//
 // TestTheWordBeforeTheCursorIsTheOneCompleted: with the cursor in the
 // middle of a line, the candidates are for the word before it.
 func TestTheWordBeforeTheCursorIsTheOneCompleted(t *testing.T) {
@@ -316,6 +389,12 @@ func TestTheWordBeforeTheCursorIsTheOneCompleted(t *testing.T) {
 	}
 }
 
+// TestCompletionNeverRunsACommand
+//
+//	tests: completer.completions
+//	behaviour: completing a line that would delete a file leaves the file and the shell silent
+//	added: 2026-12-09
+//
 // TestCompletionNeverRunsACommand: completing a line that would delete a
 // file leaves the file, and the shell says nothing.
 func TestCompletionNeverRunsACommand(t *testing.T) {
@@ -336,6 +415,12 @@ func TestCompletionNeverRunsACommand(t *testing.T) {
 	}
 }
 
+// TestTheCandidatesCarryTheirRolesColours
+//
+//	tests: completer.style, completer.completions
+//	behaviour: folder and item candidates carry their role's style, a command or file none
+//	added: 2026-12-09
+//
 // TestTheCandidatesCarryTheirRolesColours: a folder and an item are given
 // their roles' colours, as the parameters of the style, and a command or
 // a file none.
@@ -359,6 +444,13 @@ func TestTheCandidatesCarryTheirRolesColours(t *testing.T) {
 	}
 }
 
+// TestTheCandidatesAreNotColouredWithoutRoles
+//
+//	tests: completer.style, completer.completions
+//	behaviour: with no roles painted folder and item candidates have no style
+//	added: 2026-12-09
+//	anti-test of: TestTheCandidatesCarryTheirRolesColours
+//
 // TestTheCandidatesAreNotColouredWithoutRoles is the anti-test: with no
 // roles painted, a folder and an item have no style.
 func TestTheCandidatesAreNotColouredWithoutRoles(t *testing.T) {
@@ -377,6 +469,12 @@ func TestTheCandidatesAreNotColouredWithoutRoles(t *testing.T) {
 	}
 }
 
+// TestDrawnWordsOnlyOfferWhatStartsWithThem
+//
+//	tests: completer.options, completer.completions
+//	behaviour: every candidate starts with the word typed, and a word names are found for is offered some
+//	added: 2026-12-09
+//
 // TestDrawnWordsOnlyOfferWhatStartsWithThem is the property that every
 // candidate starts with the word typed, in the root, in a folder and in
 // a view, whatever the word.
@@ -407,8 +505,20 @@ func TestDrawnWordsOnlyOfferWhatStartsWithThem(t *testing.T) {
 			t.Fatalf("%q split into %q and %q", line, head, word)
 		}
 	})
+	done.here = func() string { return root }
+	for _, line := range []string{"cat alph", "inc"} {
+		if len(candidates(done, line)) == 0 {
+			t.Errorf("%q was offered nothing, and names start with it", line)
+		}
+	}
 }
 
+// TestNothingOutsideTheCheckoutIsEverOffered
+//
+//	tests: fileOptions, belowTop
+//	behaviour: every path word offered from any folder stays in the checkout, secret never offered
+//	added: 2026-12-09
+//
 // TestNothingOutsideTheCheckoutIsEverOffered is the property that every
 // word offered for a path, from any folder, stays in the checkout, and
 // that the file outside is never offered.
@@ -434,25 +544,48 @@ func TestNothingOutsideTheCheckoutIsEverOffered(t *testing.T) {
 	})
 }
 
+// TestTheShellsCommandNamesAreOneListOfWhatItRuns
+//
+//	tests: shell.commandNames
+//	behaviour: every name in the command list is one commands.go dispatches, listed once and offered
+//	added: 2026-12-09
+//
 // TestTheShellsCommandNamesAreOneListOfWhatItRuns: every name in the
-// list is one commands() has a case for, and each is offered.
+// list, not some of them, is one commands.go names, and each is offered.
 func TestTheShellsCommandNamesAreOneListOfWhatItRuns(t *testing.T) {
-	source, err := os.ReadFile("commands.go")
+	dispatch, err := os.ReadFile("commands.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, identifier := range map[string]string{whatCommand: "whatCommand",
-		modelCommand: "modelCommand", setCommand: "setCommand",
-		slayerCommand: "slayerCommand", preflightCommand: "preflightCommand",
-		incomingCommand: "incomingCommand", rashCommand: "rashCommand"} {
-		if !strings.Contains(string(source), "case "+identifier+":") ||
-			!slices.Contains(slashCommands, name) {
-			t.Errorf("%s is not dispatched and listed", name)
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var constants strings.Builder
+	for _, file := range sources {
+		if !strings.HasSuffix(file, "_test.go") {
+			raw, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			constants.Write(raw)
 		}
 	}
-	names := slices.Sorted(slices.Values(slashCommands))
-	unique := slices.Compact(names)
-	if len(slashCommands) != len(unique) {
+	root, _ := completionFixture(t)
+	offered := completing(t, root, root).names()
+	for _, name := range slashCommands {
+		named := strings.Contains(string(dispatch), strconv.Quote(name))
+		for _, found := range regexp.MustCompile(`(\w+)\s*=\s*`+
+			regexp.QuoteMeta(strconv.Quote(name))).FindAllStringSubmatch(
+			constants.String(), -1) {
+			named = named || regexp.MustCompile(`\b`+found[1]+`\b`).Match(dispatch)
+		}
+		if !named || !slices.Contains(offered, name) {
+			t.Errorf("%s is not dispatched by commands.go and offered", name)
+		}
+	}
+	if unique := slices.Compact(slices.Sorted(slices.Values(
+		slashCommands))); len(slashCommands) != len(unique) {
 		t.Errorf("a name is listed twice: %q", slashCommands)
 	}
 }
@@ -461,18 +594,11 @@ func TestTheShellsCommandNamesAreOneListOfWhatItRuns(t *testing.T) {
 var buildersPattern = regexp.MustCompile(
 	`(?m)^\t"([a-z0-9]+)":\s+[a-z0-9]+\.New,`)
 
-// TestTheTurtleProgramsAreTheTurtleModulesOwn is the guard on the list of
-// programs: it is the table of the turtle module in use, and the six that
-// the interpreter's own commands shadow.
-func TestTheTurtleProgramsAreTheTurtleModulesOwn(t *testing.T) {
-	command := exec.CommandContext(context.Background(), "go", "list", "-m",
-		"-f", "{{.Dir}}", "charm.land/turtle/shcoreutils")
-	command.Env = append(os.Environ(), "GOWORK=off")
-	dir, err := command.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := strings.TrimSpace(string(dir))
+// turtleTable is the programs of the turtle module in use, read from its
+// source, and the six that the interpreter's own commands shadow.
+func turtleTable(t *testing.T) []string {
+	t.Helper()
+	root := moduleFolder(t, "charm.land/turtle/shcoreutils")
 	source, err := os.ReadFile(filepath.Join(root, "coreutils.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -484,6 +610,19 @@ func TestTheTurtleProgramsAreTheTurtleModulesOwn(t *testing.T) {
 	}
 	want = append(want, "echo", "false", "printf", "pwd", "test", "true")
 	slices.Sort(want)
+	return want
+}
+
+// TestTheTurtleProgramsAreTheTurtleModulesOwn
+//
+//	tests: shell.commandNames
+//	behaviour: the programs list is the turtle module's table plus the six the interpreter shadows
+//	added: 2026-12-09
+//
+// It is the guard on the list of programs: the table of the turtle module
+// in use, and the six that the interpreter's own commands shadow.
+func TestTheTurtleProgramsAreTheTurtleModulesOwn(t *testing.T) {
+	want := turtleTable(t)
 	if !slices.Equal(want, turtlePrograms) {
 		t.Errorf("turtle has %d programs and the list has %d:\n%q\n%q",
 			len(want), len(turtlePrograms), want, turtlePrograms)

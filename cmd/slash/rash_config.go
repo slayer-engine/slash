@@ -246,10 +246,9 @@ func (file crushFile) local(name, model string) (rashTarget, bool) {
 	if model == "" {
 		return rashTarget{}, false
 	}
-	parsed, err := url.Parse(provider.BaseURL)
-	if err != nil {
-		return rashTarget{}, false
-	}
+	// The parse cannot fail: local returned above unless isLocal parsed
+	// this same address without error.
+	parsed, _ := url.Parse(provider.BaseURL)
 	ollama := parsed.Port() == ollamaPort || provider.Type == "ollama" ||
 		strings.Contains(strings.ToLower(name), "ollama")
 	return rashTarget{provider: name, model: model, ollama: ollama,

@@ -17,6 +17,15 @@ const (
 	dispatchPoll    = 100 * time.Millisecond
 )
 
+// startupLimit is how long a submitted job may wait for a worker: the
+// queue's own window when one is set, and dispatchStartup otherwise.
+func (queue renderQueue) startupLimit() time.Duration {
+	if queue.startupWindow > 0 {
+		return queue.startupWindow
+	}
+	return dispatchStartup
+}
+
 // workerLog is shared with Azazel's own automatic dispatch launcher.
 func (queue renderQueue) workerLog() string {
 	return filepath.Join(queue.root, "worker.log")
@@ -64,9 +73,9 @@ func (queue renderQueue) activate(ctx context.Context, receipt renderReceipt,
 	if receipt.State != "queued" {
 		return receipt, nil
 	}
-	startup, cancel := context.WithTimeout(ctx, dispatchStartup)
+	startup, cancel := context.WithTimeout(ctx, queue.startupLimit())
 	defer cancel()
-	ticker := time.NewTicker(dispatchPoll)
+	ticker := time.NewTicker(queue.pollPeriod())
 	defer ticker.Stop()
 	var launch *os.File
 	defer func() {
@@ -132,7 +141,7 @@ func (queue renderQueue) launch(sequence uint64) (*os.File, <-chan error, error)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := syscall.Flock(int(log.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := files.Flock(int(log.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		log.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			return nil, nil, nil

@@ -31,10 +31,9 @@ func openStudioAnchor(pack, digest string) (*studioAnchor, error) {
 	if err != nil {
 		return nil, err
 	}
-	checked, err := json.Marshal(fields)
-	if err != nil {
-		return nil, err
-	}
+	// The fields were decoded from JSON a moment ago, so encoding them
+	// cannot fail.
+	checked, _ := json.Marshal(fields)
 	if err := checkAuthoredSet(fields, checked); err != nil {
 		return nil, fmt.Errorf("studio anchor: %w", err)
 	}

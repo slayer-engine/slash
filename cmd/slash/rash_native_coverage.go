@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/slayer-engine/scrith/maths"
-	"github.com/slayer-engine/slayer/set"
 )
 
 const nativeCoverageInstructions = `Choose one of the offered actual cameras for the stated frame requirement. These candidates were checked against the kept subject origins and camera angle. The current view did not qualify. Reply only {"camera":"exact offered name"}. Use an empty camera if the offered shots do not match. Do not alter placements or choose a different set.`
@@ -62,7 +61,7 @@ func checkNativeCoverageCamera(ctx context.Context, brief string, plan *nativePl
 	if err != nil {
 		return nil, nil, err
 	}
-	scene, err := set.Read(card.Source, raw)
+	scene, err := setReader.Read(card.Source, raw)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -186,10 +186,8 @@ func (repair nativeKeepRepair) apply(answer string, check func(string) error) er
 	}
 	selected := repair.selection
 	selected.Keep = decision.Keep
-	raw, err := json.Marshal(selected)
-	if err != nil {
-		return err
-	}
+	// The selection holds only strings and integers, which always marshal.
+	raw, _ := json.Marshal(selected)
 	return check(string(raw))
 }
 

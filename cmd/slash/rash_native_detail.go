@@ -113,7 +113,7 @@ func (loop *rashLoop) proposeNativeDetail(ctx context.Context, words string, ask
 		return err
 	}
 	source := loop.session.Document()
-	scene, err := set.Read(source.Name(), source.Bytes())
+	scene, err := setReader.Read(source.Name(), source.Bytes())
 	if err != nil {
 		return err
 	}

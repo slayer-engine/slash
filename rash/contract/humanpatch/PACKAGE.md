@@ -27,10 +27,19 @@ has its own value where its mapping is writable. Choices and bounds are
 part of the schema and checked again by the editor.
 
 Resolve rechecks the working set, applies permitted numeric changes
-through setdoc and rereads the candidate through Slayer's typed set reader.
+through setdoc and rereads the candidate through the editor's `Reader`.
+An `Editor{}` reads with Slayer's own typed set reader,
+`set.DefaultReader()`; a test gives it a `set/mocks.MockReader` to make the
+reread refuse.
+
 The caller receives the exact changed paths and the conserved YAML. A
 refused proposal leaves its source and all other constructors alone.
 Rash reports inferred meaning separately from these mechanical checks.
+
+The breadth controls take their ranges from the constructor's own
+proportions, by name, when the package loads. A name the constructor no
+longer holds panics then, so a rename in manufactory stops slash at
+start-up instead of giving a control whose range is 0 to 0.
 
 The target guard checks literal requests with one named dimension and
 number per clause. It accepts metric units for stature and chart diameter,

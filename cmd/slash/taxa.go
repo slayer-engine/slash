@@ -19,8 +19,9 @@ import (
 // taxaWord is the word that enters the taxon view.
 const taxaWord = "taxa"
 
-// The folders the taxon tree grows from, below the checkout root (or sibling
-// manufactory checkout in a split engine layout).
+// The folders the taxon tree grows from, below the manufactory module the
+// checkout requires; the manufactory prefix stands for that module's
+// folder, wherever it is.
 var taxonFolders = []string{"manufactory/manufacture/animals",
 	"manufactory/manufacture/plants"}
 
@@ -56,6 +57,8 @@ type taxaView struct {
 	owned  map[string][]string
 	made   map[string]set.Constructor
 	finder func(kind string) set.Constructor
+	// lookup says where the manufactory module is.
+	lookup *manufactoryLookup
 }
 
 var _ view = (*taxaView)(nil)
@@ -63,7 +66,7 @@ var _ view = (*taxaView)(nil)
 // newTaxaView is the taxon view of the checkout at root, over the kinds
 // the manufactory has and the species its embedded books make. A name in
 // both is the table's.
-func newTaxaView(root string) *taxaView {
+func newTaxaView(root string, lookup *manufactoryLookup) *taxaView {
 	owners := manufacture.KindOwners()
 	for name, pkg := range set.SpeciesOwners() {
 		if _, tabled := owners[name]; !tabled {
@@ -73,12 +76,13 @@ func newTaxaView(root string) *taxaView {
 	return taxaViewOf(root, slices.Sorted(maps.Keys(owners)), func(kind string) (string, bool) {
 		pkg, known := owners[kind]
 		return pkg, known
-	})
+	}, lookup)
 }
 
 // taxaViewOf is the taxon view of root over these kinds and the owner that
-// says whose each is.
-func taxaViewOf(root string, kinds []string, owner taxaOwner) *taxaView {
+// says whose each is, with the manufactory found by lookup.
+func taxaViewOf(root string, kinds []string, owner taxaOwner,
+	lookup *manufactoryLookup) *taxaView {
 	owned := map[string][]string{}
 	for _, name := range kinds {
 		pkg, known := owner(name)
@@ -92,7 +96,8 @@ func taxaViewOf(root string, kinds []string, owner taxaOwner) *taxaView {
 		}
 	}
 	return &taxaView{root: root, owned: owned,
-		made: map[string]set.Constructor{}, finder: set.ConstructorOf}
+		made: map[string]set.Constructor{}, finder: set.ConstructorOf,
+		lookup: lookup}
 }
 
 // title is the word that enters the view.
@@ -107,21 +112,21 @@ func (taxa *taxaView) constructor(kind string) set.Constructor {
 	return taxa.made[kind]
 }
 
-// resolveDir locates folder under taxa.root, falling back to the sibling
-// manufactory checkout beside taxa.root when split across repositories.
+// resolveDir locates folder: a folder of the manufactory is below the
+// module the checkout requires, and any other is below taxa.root. It gives
+// the folder that holds the documents, and the place. A manufactory that is
+// not found gives neither: the place is empty and no folder is there, so
+// the layout from before the split is not read.
 func (taxa *taxaView) resolveDir(folder string) (string, string) {
-	direct := filepath.Join(taxa.root, filepath.FromSlash(folder))
-	if _, err := os.Stat(direct); err == nil {
-		return taxa.root, direct
+	below, manufactory := strings.CutPrefix(folder, manufactoryPrefix)
+	if !manufactory {
+		return taxa.root, filepath.Join(taxa.root, filepath.FromSlash(folder))
 	}
-	if strings.HasPrefix(folder, "manufactory/") {
-		parent := filepath.Dir(taxa.root)
-		sibling := filepath.Join(parent, filepath.FromSlash(folder))
-		if _, err := os.Stat(sibling); err == nil {
-			return parent, sibling
-		}
+	dir, err := taxa.lookup.where()
+	if err != nil {
+		return "", ""
 	}
-	return taxa.root, direct
+	return dir, filepath.Join(dir, filepath.FromSlash(below))
 }
 
 // folderOf is the folder, relative to the root, of the taxon at dir, or

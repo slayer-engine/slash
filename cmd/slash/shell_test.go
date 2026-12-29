@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,12 +31,24 @@ func smallCheckout(t *testing.T) string {
 	return root
 }
 
+// withShellTools makes the shells that slash opens in this test use tools.
+func withShellTools(t *testing.T, tools loopTools) {
+	t.Helper()
+	before := shellTools
+	shellTools = tools
+	t.Cleanup(func() { shellTools = before })
+}
+
 // session runs a script through slash from the root and gives its
 // transcript.
 func session(t *testing.T, root, script string) string {
 	t.Helper()
 	t.Chdir(root)
-	t.Setenv("SLAYER_CONFIG", root+"/no-settings-file")
+	t.Setenv("SLAYER_CONFIG", t.TempDir()+"/no-settings-file")
+	t.Setenv(checkoutEnvironment, "")
+	if _, err := os.Stat(filepath.Join(root, "manufactory")); err == nil {
+		withShellTools(t, fixtureTools(t, filepath.Join(root, "manufactory")))
+	}
 	var out, errs bytes.Buffer
 	status := tool().RunWith([]string{"shell"}, strings.NewReader(script),
 		&out, &errs)
@@ -45,8 +58,11 @@ func session(t *testing.T, root, script string) string {
 	return out.String()
 }
 
-// TestSessionNotesAndModels walks into a package, reads what it says,
-// and asks the manufactory.
+// TestSessionNotesAndModels
+//
+//	tests: shell.what, shell.whichModel
+//	behaviour: the shell reads a package's notes on entering it and which-model asks the manufactory
+//	added: 2026-12-09
 func TestSessionNotesAndModels(t *testing.T) {
 	out := session(t, smallCheckout(t), strings.Join([]string{
 		"cd manufactory/manufacture", "cd animals/whales", "what",
@@ -67,8 +83,11 @@ func TestSessionNotesAndModels(t *testing.T) {
 	}
 }
 
-// TestSessionGapAndSilence: a folder of Go files with no PACKAGE.md says
-// so, and one with neither says nothing.
+// TestSessionGapAndSilence
+//
+//	tests: shell.noticeOf
+//	behaviour: a folder of Go files with no PACKAGE.md says so once, and a folder with neither says nothing
+//	added: 2026-12-09
 func TestSessionGapAndSilence(t *testing.T) {
 	out := session(t, smallCheckout(t),
 		"cd undocumented\ncd ..\ncd plain\npwd\n")
@@ -86,8 +105,11 @@ func TestSessionGapAndSilence(t *testing.T) {
 	}
 }
 
-// TestCdAboveRootRefused: no way of going above the root works, and the
-// prompt stays at the root throughout. A bare cd goes to the root.
+// TestCdAboveRootRefused
+//
+//	tests: shell.guard
+//	behaviour: no way of going above the root works, the prompt stays at the root, and a bare cd goes there
+//	added: 2026-12-09
 func TestCdAboveRootRefused(t *testing.T) {
 	script := strings.Join([]string{"cd .. 2>&1",
 		"cd manufactory/manufacture/../../.. 2>&1",
@@ -102,8 +124,11 @@ func TestCdAboveRootRefused(t *testing.T) {
 	}
 }
 
-// TestWhatRefusals: what will not look above the root, and says when a
-// folder has no PACKAGE.md.
+// TestWhatRefusals
+//
+//	tests: shell.what
+//	behaviour: what will not look above the root, and says when a folder has no PACKAGE.md
+//	added: 2026-12-09
 func TestWhatRefusals(t *testing.T) {
 	out := session(t, smallCheckout(t), "what .. 2>&1\nwhat plain 2>&1\n"+
 		"what manufactory/manufacture/animals/whales\n")
@@ -115,7 +140,11 @@ func TestWhatRefusals(t *testing.T) {
 	}
 }
 
-// TestWhichRefusals: a command with no term, and a term nothing names.
+// TestWhichRefusals
+//
+//	tests: shell.whichModel, shell.whichSet
+//	behaviour: which-model with no term is refused and a term nothing names is said to be unnamed
+//	added: 2026-12-09
 func TestWhichRefusals(t *testing.T) {
 	out := session(t, smallCheckout(t), "which-model 2>&1\n"+
 		"which-model zeppelin\nwhich-set zeppelin-nowhere\n")
@@ -128,7 +157,11 @@ func TestWhichRefusals(t *testing.T) {
 	}
 }
 
-// TestWhichSetNamedScene asks the real registry for a scene it holds.
+// TestWhichSetNamedScene
+//
+//	tests: shell.whichSet
+//	behaviour: which-set asks the real registry for a scene it holds and names its package
+//	added: 2026-12-09
 func TestWhichSetNamedScene(t *testing.T) {
 	out := session(t, smallCheckout(t), "which-set zappy\n")
 	if !strings.Contains(out, "scene/named: has\n") ||
@@ -137,7 +170,12 @@ func TestWhichSetNamedScene(t *testing.T) {
 	}
 }
 
-// TestSlayerNotBuilt says how to build it, and fails.
+// TestSlayerNotBuilt
+//
+//	tests: shell.commands
+//	behaviour: with no built slayer in the checkout the shell says how to build it and exits 127
+//	added: 2026-12-09
+//	anti-test of: TestSlayerFromRoot
 func TestSlayerNotBuilt(t *testing.T) {
 	out := session(t, smallCheckout(t), "slayer draw\necho status $?\n")
 	if !strings.Contains(out, notBuilt+"\n") ||
@@ -146,8 +184,11 @@ func TestSlayerNotBuilt(t *testing.T) {
 	}
 }
 
-// TestSlayerFromRoot runs the checkout's bin/slayer from a folder below
-// it, hands it its arguments, and gives its exit status.
+// TestSlayerFromRoot
+//
+//	tests: shell.commands
+//	behaviour: the shell runs the checkout's bin/slayer from a folder below, with its arguments and status
+//	added: 2026-12-09
 func TestSlayerFromRoot(t *testing.T) {
 	root := smallCheckout(t)
 	put(t, root, "bin/slayer", "#!/bin/sh\necho \"slayer said $*\"\nexit 3\n")
@@ -161,7 +202,11 @@ func TestSlayerFromRoot(t *testing.T) {
 	}
 }
 
-// TestSlayerIsNotFromPath: a slayer on PATH is not the checkout's.
+// TestSlayerIsNotFromPath
+//
+//	tests: shell.commands
+//	behaviour: a slayer found on PATH is not run in place of the checkout's
+//	added: 2026-12-09
 func TestSlayerIsNotFromPath(t *testing.T) {
 	root, elsewhere := smallCheckout(t), t.TempDir()
 	put(t, elsewhere, "slayer", "#!/bin/sh\necho from PATH\n")
@@ -174,11 +219,11 @@ func TestSlayerIsNotFromPath(t *testing.T) {
 	}
 }
 
-// TestToolHoldsItsExamples: the verbs' examples are in the tests and print
-// what they claim, and each verb that hands its heavy work to another
-// process is measured waiting on it. preview runs until a person ends it,
-// so it is not run. It runs in a process of its own, as puzzlemouth asks,
-// so what one verb's process pays once is measured, whatever ran before.
+// TestToolHoldsItsExamples
+//
+//	tests: toolFor
+//	behaviour: every verb's example is in the tests and prints what it claims, heavy verbs measured alone
+//	added: 2026-12-09
 func TestToolHoldsItsExamples(t *testing.T) {
 	if !alone(t, "TestToolHoldsItsExamples") {
 		return
@@ -215,6 +260,11 @@ func Example_shell() {
 	// 0
 }
 
+// TestPreflightUsesCheckoutSlayerAndForwardsArguments
+//
+//	tests: shell.commands
+//	behaviour: pre-flight runs the checkout slayer with its arguments and gives back its exit status
+//	added: 2026-12-09
 func TestPreflightUsesCheckoutSlayerAndForwardsArguments(t *testing.T) {
 	root := smallCheckout(t)
 	put(t, root, "bin/slayer", "#!/bin/sh\nprintf '%s|%s\\n' \"$1\" \"$2\"\nexit 3\n")
@@ -229,6 +279,12 @@ func TestPreflightUsesCheckoutSlayerAndForwardsArguments(t *testing.T) {
 	}
 }
 
+// TestPreflightRefusesMissingCheckoutBinary
+//
+//	tests: shell.commands
+//	behaviour: pre-flight with no built slayer in the checkout says how to build it and exits 127
+//	added: 2026-12-09
+//	anti-test of: TestPreflightUsesCheckoutSlayerAndForwardsArguments
 func TestPreflightRefusesMissingCheckoutBinary(t *testing.T) {
 	out := session(t, smallCheckout(t), "pre-flight\necho status \"$?\"\n")
 	if !strings.Contains(out, notBuilt+"\n") ||
@@ -237,6 +293,11 @@ func TestPreflightRefusesMissingCheckoutBinary(t *testing.T) {
 	}
 }
 
+// TestPreflightReceivesTheShellsEffectiveEnvironment
+//
+//	tests: shell.commands
+//	behaviour: pre-flight sees the variables the shell unset and exported, not the process's own
+//	added: 2026-12-09
 func TestPreflightReceivesTheShellsEffectiveEnvironment(t *testing.T) {
 	root := smallCheckout(t)
 	t.Setenv("SLAYER_CACHE", "/inherited")
@@ -253,6 +314,11 @@ func TestPreflightReceivesTheShellsEffectiveEnvironment(t *testing.T) {
 	}
 }
 
+// TestDirectoryCommandsFollowOnlyLinksInsideTheCheckout
+//
+//	tests: shell.what, shell.guard
+//	behaviour: what and cd follow a link into the checkout and refuse a link whose target is outside
+//	added: 2026-12-09
 func TestDirectoryCommandsFollowOnlyLinksInsideTheCheckout(t *testing.T) {
 	root, outside := smallCheckout(t), t.TempDir()
 	put(t, outside, "PACKAGE.md", "# outside\n\n**What it is.** Outside notice.\n")
@@ -269,6 +335,11 @@ func TestDirectoryCommandsFollowOnlyLinksInsideTheCheckout(t *testing.T) {
 	}
 }
 
+// TestDirectoryBuiltinAliasesAndStackUseTheSameCheckoutBoundary
+//
+//	tests: shell.guard
+//	behaviour: command cd, builtin cd, pushd and popd refuse a folder outside the checkout as cd does
+//	added: 2026-12-09
 func TestDirectoryBuiltinAliasesAndStackUseTheSameCheckoutBoundary(t *testing.T) {
 	root, outside := smallCheckout(t), t.TempDir()
 	script := "command cd plain\npwd\nbuiltin cd ..\n" +
@@ -285,6 +356,11 @@ func TestDirectoryBuiltinAliasesAndStackUseTheSameCheckoutBoundary(t *testing.T)
 	}
 }
 
+// TestCheckoutCommandsRejectExternalFileTargets
+//
+//	tests: shell.commands, withinCheckout
+//	behaviour: a link out of the checkout is neither run as the slayer nor read as a package file
+//	added: 2026-12-09
 func TestCheckoutCommandsRejectExternalFileTargets(t *testing.T) {
 	root, outside := smallCheckout(t), t.TempDir()
 	executable(t, root, "bin/local", "#!/bin/sh\nprintf 'local executable ran\\n'\n")

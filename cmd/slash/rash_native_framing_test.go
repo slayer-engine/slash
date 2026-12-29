@@ -7,6 +7,11 @@ import (
 	"github.com/slayer-engine/slayer/set"
 )
 
+// TestNativeFrameChecksPlacementOriginsWithTheSelectedCamera
+//
+//	tests: nativeFramePositions, nativeRasterAt, nativeRaster.project
+//	behaviour: origins are inside, outside or behind the frame of the selected authored camera
+//	added: 2026-12-09
 func TestNativeFrameChecksPlacementOriginsWithTheSelectedCamera(t *testing.T) {
 	const raw = `$schema: https://github.com/janearc/slayer/schemas/ecosystem-v2.json
 scene:

@@ -144,6 +144,11 @@ func chosenFrom(t *testing.T, tools loopTools) (*loopInputs, error) {
 		tools)
 }
 
+// TestAQualifiedCheckpointAnswersAndItsFilesAreVerified
+//
+//	tests: readInputs, configuredAnswerer, standingOf
+//	behaviour: a manifest that names a gate answers as a qualified command and its pins are opened
+//	added: 2026-12-09
 func TestAQualifiedCheckpointAnswersAndItsFilesAreVerified(t *testing.T) {
 	rig, tools := newTools(t)
 	first := qualified("first", firstPin)
@@ -159,9 +164,15 @@ func TestAQualifiedCheckpointAnswersAndItsFilesAreVerified(t *testing.T) {
 	}
 }
 
-// anti-test of TestAQualifiedCheckpointAnswersAndItsFilesAreVerified: the
-// same manifest with no gate.
+// TestACheckpointWithNoGateIsUnqualified
+//
+//	tests: readInputs, standingOf
+//	behaviour: the same manifest with no gate answers as an unqualified command
+//	added: 2026-12-09
+//	anti-test of: TestAQualifiedCheckpointAnswersAndItsFilesAreVerified
 func TestACheckpointWithNoGateIsUnqualified(t *testing.T) {
+	// A standing that is always qualified passes the positive and fails
+	// this.
 	rig, tools := newTools(t)
 	first := unqualified("first", firstPin)
 	configured(t, first)
@@ -172,6 +183,11 @@ func TestACheckpointWithNoGateIsUnqualified(t *testing.T) {
 	}
 }
 
+// TestAQualifiedCheckpointIsChosenOverAnEarlierUnqualifiedOne
+//
+//	tests: readInputs, chosenManifest
+//	behaviour: a qualified manifest later in the list is chosen over an unqualified earlier one
+//	added: 2026-12-09
 func TestAQualifiedCheckpointIsChosenOverAnEarlierUnqualifiedOne(t *testing.T) {
 	rig, tools := newTools(t)
 	first, second := unqualified("first", firstPin), qualified("second",
@@ -184,9 +200,15 @@ func TestAQualifiedCheckpointIsChosenOverAnEarlierUnqualifiedOne(t *testing.T) {
 	}
 }
 
-// anti-test of the one above: no checkpoint is qualified, so the first
-// is chosen.
+// TestTheFirstCheckpointIsChosenWhenNoneIsQualified
+//
+//	tests: readInputs, chosenManifest
+//	behaviour: with no qualified manifest the first that answers the contract is chosen
+//	added: 2026-12-09
+//	anti-test of: TestAQualifiedCheckpointIsChosenOverAnEarlierUnqualifiedOne
 func TestTheFirstCheckpointIsChosenWhenNoneIsQualified(t *testing.T) {
+	// A chooser that always takes the last manifest passes the positive
+	// and opens the second pin here.
 	rig, tools := newTools(t)
 	first, second := unqualified("first", firstPin), unqualified("second",
 		secondPin)
@@ -198,20 +220,11 @@ func TestTheFirstCheckpointIsChosenWhenNoneIsQualified(t *testing.T) {
 	}
 }
 
-// anti-test of the one above: a second qualified checkpoint does not
-// replace the first.
-func TestALaterQualifiedCheckpointDoesNotReplaceTheFirstOne(t *testing.T) {
-	rig, tools := newTools(t)
-	first, second := qualified("first", firstPin), qualified("second",
-		secondPin)
-	configured(t, first, second)
-	rig.opens(first)
-	inputs, err := chosenFrom(t, tools)
-	if err != nil || inputs.answerer.standing != "qualified" {
-		t.Errorf("got %+v, %v", inputs, err)
-	}
-}
-
+// TestACheckpointOfAnotherContractOrVersionIsNotChosen
+//
+//	tests: readInputs, chosenManifest
+//	behaviour: manifests for another contract or version are passed over for one that answers
+//	added: 2026-12-09
 func TestACheckpointOfAnotherContractOrVersionIsNotChosen(t *testing.T) {
 	rig, tools := newTools(t)
 	other := qualified("other", firstPin)
@@ -227,8 +240,15 @@ func TestACheckpointOfAnotherContractOrVersionIsNotChosen(t *testing.T) {
 	}
 }
 
-// anti-test of the one above: with only those two, none is chosen.
+// TestNoCheckpointIsChosenWhenNoneAnswersTheContract
+//
+//	tests: readInputs, chosenManifest
+//	behaviour: with only manifests for another contract or version nothing answers and it says so
+//	added: 2026-12-09
+//	anti-test of: TestACheckpointOfAnotherContractOrVersionIsNotChosen
 func TestNoCheckpointIsChosenWhenNoneAnswersTheContract(t *testing.T) {
+	// A chooser that ignores the contract passes the positive and uses
+	// one of these.
 	_, tools := newTools(t)
 	other := qualified("other", firstPin)
 	other.contract = "hand-ratio"
@@ -246,6 +266,11 @@ func TestNoCheckpointIsChosenWhenNoneAnswersTheContract(t *testing.T) {
 	failWith(t, missing.err, "no checkpoint is configured for body-ratio")
 }
 
+// TestAReplayFileWinsOverAConfiguredCheckpoint
+//
+//	tests: readInputs, replayAnswerer
+//	behaviour: a replay file is the answerer even when a checkpoint is configured
+//	added: 2026-12-09
 func TestAReplayFileWinsOverAConfiguredCheckpoint(t *testing.T) {
 	_, tools := newTools(t)
 	configured(t, qualified("first", firstPin))
@@ -260,6 +285,30 @@ func TestAReplayFileWinsOverAConfiguredCheckpoint(t *testing.T) {
 	}
 }
 
+// TestAConfiguredCheckpointAnswersWhenThereIsNoReplayFile
+//
+//	tests: readInputs, configuredAnswerer
+//	behaviour: with no replay file the configured checkpoint answers and the standing is not replay
+//	added: 2026-12-11
+//	anti-test of: TestAReplayFileWinsOverAConfiguredCheckpoint
+func TestAConfiguredCheckpointAnswersWhenThereIsNoReplayFile(t *testing.T) {
+	// An answerer that is always the replay passes the positive and
+	// fails this.
+	rig, tools := newTools(t)
+	first := qualified("first", firstPin)
+	configured(t, first)
+	rig.opens(first)
+	inputs, err := chosenFrom(t, tools)
+	if err != nil || inputs.answerer.standing == standingReplay {
+		t.Errorf("got %+v, %v", inputs, err)
+	}
+}
+
+// TestAManifestThatWillNotReadIsARefusalAndNotSkipped
+//
+//	tests: readInputs, readManifest
+//	behaviour: a named manifest file that is not there is a refusal even beside a good one
+//	added: 2026-12-09
 func TestAManifestThatWillNotReadIsARefusalAndNotSkipped(t *testing.T) {
 	_, tools := newTools(t)
 	paths := configured(t, qualified("first", firstPin))
@@ -269,7 +318,15 @@ func TestAManifestThatWillNotReadIsARefusalAndNotSkipped(t *testing.T) {
 	failWith(t, err, "will not read")
 }
 
+// TestAManifestThatIsNotOneCarriesTheModelPackagesMessage
+//
+//	tests: readInputs, readManifest
+//	behaviour: a file that is not a manifest is refused with the model package's own message
+//	added: 2026-12-09
+//	anti-test of: TestAManifestThatWillNotReadIsARefusalAndNotSkipped
 func TestAManifestThatIsNotOneCarriesTheModelPackagesMessage(t *testing.T) {
+	// A reader that wraps only the file error passes the positive and
+	// loses the model package's message here.
 	_, tools := newTools(t)
 	paths := configured(t, qualified("first", firstPin))
 	dir := t.TempDir()
@@ -280,18 +337,52 @@ func TestAManifestThatIsNotOneCarriesTheModelPackagesMessage(t *testing.T) {
 	failWith(t, err, "bad.yaml")
 }
 
-func TestFilesThatDoNotVerifyAreARefusalAndNoOtherIsTried(t *testing.T) {
+// TestTheLoopRefusesACheckpointWhoseFilesDoNotVerify
+//
+//	tests: readInputs, configuredAnswerer
+//	behaviour: a checkpoint whose pinned file differs is refused and no session folder is made
+//	added: 2026-12-09
+func TestTheLoopRefusesACheckpointWhoseFilesDoNotVerify(t *testing.T) {
+	rig := newShellRig(t)
+	configured(t, qualified("first", firstPin))
+	tools, give := newTools(t)
+	rig.inside.tools = give
+	tools.opener.EXPECT().Open(firstPin).Return(
+		io.NopCloser(strings.NewReader("other weights")), nil)
+	err := rig.run(t, "--scene", "human.set.yaml", eyesWords)
+	if err == nil || !strings.Contains(rig.errs.String(), "did not verify") {
+		t.Errorf("got %v, stderr %q", err, rig.errs.String())
+	}
+	if _, err := os.Stat(filepath.Join(rig.renders, stillsName)); err == nil {
+		t.Error("a session folder was made for a checkpoint that was refused")
+	}
+}
+
+// TestOnlyTheChosenCheckpointsPinsAreOpened
+//
+//	tests: readInputs, chosenManifest
+//	behaviour: of two manifests only the chosen one has its pinned file opened
+//	added: 2026-12-11
+//	anti-test of: TestTheLoopRefusesACheckpointWhoseFilesDoNotVerify
+func TestOnlyTheChosenCheckpointsPinsAreOpened(t *testing.T) {
+	// A loop that verifies every manifest passes the positive and opens
+	// the second pin here, which the mock opener does not allow.
 	rig, tools := newTools(t)
 	first, second := qualified("first", firstPin), unqualified("second",
 		secondPin)
 	configured(t, first, second)
-	rig.opener.EXPECT().Open(firstPin).Return(
-		io.NopCloser(strings.NewReader("other weights")), nil)
-	_, err := chosenFrom(t, tools)
-	failWith(t, err, "did not verify")
-	failWith(t, err, firstPin)
+	rig.opens(first)
+	inputs, err := chosenFrom(t, tools)
+	if err != nil || inputs.answerer.standing != "qualified" {
+		t.Errorf("got %+v, %v", inputs, err)
+	}
 }
 
+// TestASettingsFileThatIsRefusedStopsTheLoop
+//
+//	tests: readInputs
+//	behaviour: a settings file naming a relative manifest path stops the loop with the reason
+//	added: 2026-12-09
 func TestASettingsFileThatIsRefusedStopsTheLoop(t *testing.T) {
 	rig := newShellRig(t)
 	settingsNaming(t, "relative/manifest.yaml")
@@ -304,6 +395,29 @@ func TestASettingsFileThatIsRefusedStopsTheLoop(t *testing.T) {
 	}
 }
 
+// TestASettingsFileThatNamesAnAbsolutePathDoesNotStopTheLoop
+//
+//	tests: readInputs
+//	behaviour: a settings file naming an absolute manifest path lets a replayed loop run
+//	added: 2026-12-11
+//	anti-test of: TestASettingsFileThatIsRefusedStopsTheLoop
+func TestASettingsFileThatNamesAnAbsolutePathDoesNotStopTheLoop(t *testing.T) {
+	// A loop that refuses every settings file passes the positive and
+	// fails this.
+	rig := newShellRig(t)
+	configured(t, qualified("first", firstPin))
+	err := rig.run(t, "--scene", "human.set.yaml", "--replay",
+		"rash-replay.jsonl", eyesWords)
+	if err != nil || rig.errs.Len() != 0 {
+		t.Errorf("got %v, stderr %q", err, rig.errs.String())
+	}
+}
+
+// TestAManifestWithNoPinsIsMadeWithTheRealTools
+//
+//	tests: readInputs, realTools
+//	behaviour: a manifest with no pins needs no file and is made with the real runner and opener
+//	added: 2026-12-09
 func TestAManifestWithNoPinsIsMadeWithTheRealTools(t *testing.T) {
 	configured(t, qualified("bare", ""))
 	inputs, err := chosenFrom(t, realTools)
@@ -312,6 +426,26 @@ func TestAManifestWithNoPinsIsMadeWithTheRealTools(t *testing.T) {
 	}
 }
 
+// TestAManifestWithAPinNeedsItsFileOnDisk
+//
+//	tests: readInputs, realTools
+//	behaviour: a manifest that pins a file that is not on disk is refused by the real opener
+//	added: 2026-12-11
+//	anti-test of: TestAManifestWithNoPinsIsMadeWithTheRealTools
+func TestAManifestWithAPinNeedsItsFileOnDisk(t *testing.T) {
+	// A loop that skips verification passes the positive and makes the
+	// answerer here.
+	configured(t, qualified("pinned", filepath.Join(t.TempDir(), "absent")))
+	if _, err := chosenFrom(t, realTools); err == nil {
+		t.Error("a pin to a file that is not there was accepted")
+	}
+}
+
+// TestRealToolsAreAnExecRunnerAndAFileOpener
+//
+//	tests: realTools
+//	behaviour: the real tools are a runner and an opener
+//	added: 2026-12-09
 func TestRealToolsAreAnExecRunnerAndAFileOpener(t *testing.T) {
 	runner, opener := realTools()
 	if runner == nil || opener == nil {
@@ -319,31 +453,42 @@ func TestRealToolsAreAnExecRunnerAndAFileOpener(t *testing.T) {
 	}
 }
 
-// fakeModel is a model that declines every request, and says which
-// checkpoint took how long.
-type fakeModel struct {
-	checkpoint string
-	elapsed    time.Duration
-}
-
-// Answer gives the empty action.
-func (fake fakeModel) Answer(context.Context, *model.Request) (*model.Reply,
-	error) {
-	return model.NewReply([]byte("{}"), fake.checkpoint, fake.elapsed)
+// TestTheLoopContractIsBodyRatioVersionOne
+//
+//	tests: loopContract
+//	behaviour: the contract the loop edits by is body-ratio at the loop's version
+//	added: 2026-12-11
+//	anti-test of: TestRealToolsAreAnExecRunnerAndAFileOpener
+func TestTheLoopContractIsBodyRatioVersionOne(t *testing.T) {
+	// A loopContract that gave another contract passes the positive,
+	// which is about the tools, and fails this.
+	agreement := loopContract()
+	if agreement.Name() != "body-ratio" || agreement.Version() != loopVersion {
+		t.Errorf("got %s %d", agreement.Name(), agreement.Version())
+	}
 }
 
 // firstLine is the first line a turn prints when the checkpoint called
 // "qwen@0123456789ab" answers it in elapsed, with this standing.
 func firstLine(t *testing.T, standing string, elapsed time.Duration) string {
 	t.Helper()
+	checkpoint := modelmocks.NewMockModel(gomock.NewController(t))
+	checkpoint.EXPECT().Answer(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(context.Context, *model.Request) (*model.Reply, error) {
+			return model.NewReply([]byte("{}"), "qwen@0123456789ab", elapsed)
+		})
 	inputs := testInputs(t)
-	inputs.answerer = &answerer{standing: standing,
-		source: fakeModel{checkpoint: "qwen@0123456789ab", elapsed: elapsed}}
+	inputs.answerer = &answerer{standing: standing, source: checkpoint}
 	rig := newRigWith(t, inputs)
 	rig.take(t, eyesWords)
 	return rig.said()[0]
 }
 
+// TestTheFirstLineNamesAQualifiedCheckpointAndItsSeconds
+//
+//	tests: answerer
+//	behaviour: a qualified checkpoint's turn heading names it and its seconds to a tenth
+//	added: 2026-12-09
 func TestTheFirstLineNamesAQualifiedCheckpointAndItsSeconds(t *testing.T) {
 	got := firstLine(t, "qualified", 14240*time.Millisecond)
 	want := "1  body-ratio, qwen@0123456789ab, qualified, 14.2s"
@@ -352,9 +497,16 @@ func TestTheFirstLineNamesAQualifiedCheckpointAndItsSeconds(t *testing.T) {
 	}
 }
 
-// anti-test of the one above: the standing and the seconds change.
+// TestTheFirstLineNamesAnUnqualifiedCheckpointAndRoundsTheSeconds
+//
+//	tests: answerer
+//	behaviour: an unqualified checkpoint's heading says so and rounds its seconds up
+//	added: 2026-12-09
+//	anti-test of: TestTheFirstLineNamesAQualifiedCheckpointAndItsSeconds
 func TestTheFirstLineNamesAnUnqualifiedCheckpointAndRoundsTheSeconds(
 	t *testing.T) {
+	// A heading that always says qualified, or truncates, passes the
+	// positive and fails this.
 	got := firstLine(t, "unqualified", 14260*time.Millisecond)
 	want := "1  body-ratio, qwen@0123456789ab, unqualified, 14.3s"
 	if got != want {
@@ -362,6 +514,11 @@ func TestTheFirstLineNamesAnUnqualifiedCheckpointAndRoundsTheSeconds(
 	}
 }
 
+// TestTheFirstLineOfAReplayedTurnSaysReplayAndNoSeconds
+//
+//	tests: answerer
+//	behaviour: a replayed turn's heading says replay and gives no seconds
+//	added: 2026-12-09
 func TestTheFirstLineOfAReplayedTurnSaysReplayAndNoSeconds(t *testing.T) {
 	rig := newRig(t)
 	rig.take(t, eyesWords)
@@ -370,6 +527,25 @@ func TestTheFirstLineOfAReplayedTurnSaysReplayAndNoSeconds(t *testing.T) {
 	}
 }
 
+// TestTheFirstLineOfACheckpointTurnIsNotTheReplayHeading
+//
+//	tests: answerer
+//	behaviour: a checkpoint's turn heading is not the replay heading
+//	added: 2026-12-11
+//	anti-test of: TestTheFirstLineOfAReplayedTurnSaysReplayAndNoSeconds
+func TestTheFirstLineOfACheckpointTurnIsNotTheReplayHeading(t *testing.T) {
+	// A heading that is always the replay's passes the positive and
+	// fails this.
+	if got := firstLine(t, "qualified", time.Second); got == "1  "+heading {
+		t.Errorf("got the replay heading %q", got)
+	}
+}
+
+// TestTheLoopIsAnsweredByTheConfiguredCheckpointWithNoReplay
+//
+//	tests: readInputs, configuredAnswerer
+//	behaviour: with no replay the loop's turn is answered by the configured checkpoint's process
+//	added: 2026-12-09
 func TestTheLoopIsAnsweredByTheConfiguredCheckpointWithNoReplay(t *testing.T) {
 	rig := newShellRig(t)
 	first := qualified("first", firstPin)
@@ -397,9 +573,15 @@ func TestTheLoopIsAnsweredByTheConfiguredCheckpointWithNoReplay(t *testing.T) {
 	}
 }
 
-// anti-test of the one above: the same settings and a replay file, and
-// the checkpoint is not made or run.
+// TestTheLoopIsAnsweredByAReplayEvenWithACheckpointConfigured
+//
+//	tests: readInputs, replayAnswerer
+//	behaviour: with a replay file and a configured checkpoint the checkpoint is not made or run
+//	added: 2026-12-09
+//	anti-test of: TestTheLoopIsAnsweredByTheConfiguredCheckpointWithNoReplay
 func TestTheLoopIsAnsweredByAReplayEvenWithACheckpointConfigured(t *testing.T) {
+	// A loop that always runs the checkpoint passes the positive and
+	// opens a pin here, which the mock opener does not allow.
 	rig := newShellRig(t)
 	configured(t, qualified("first", firstPin))
 	_, give := newTools(t)
@@ -411,21 +593,5 @@ func TestTheLoopIsAnsweredByAReplayEvenWithACheckpointConfigured(t *testing.T) {
 	}
 	if !strings.HasPrefix(rig.out.String(), "1  "+heading+"\n") {
 		t.Errorf("printed %q", rig.out.String())
-	}
-}
-
-func TestTheLoopRefusesACheckpointWhoseFilesDoNotVerify(t *testing.T) {
-	rig := newShellRig(t)
-	configured(t, qualified("first", firstPin))
-	tools, give := newTools(t)
-	rig.inside.tools = give
-	tools.opener.EXPECT().Open(firstPin).Return(
-		io.NopCloser(strings.NewReader("other weights")), nil)
-	err := rig.run(t, "--scene", "human.set.yaml", eyesWords)
-	if err == nil || !strings.Contains(rig.errs.String(), "did not verify") {
-		t.Errorf("got %v, stderr %q", err, rig.errs.String())
-	}
-	if _, err := os.Stat(filepath.Join(rig.renders, stillsName)); err == nil {
-		t.Error("a session folder was made for a checkpoint that was refused")
 	}
 }

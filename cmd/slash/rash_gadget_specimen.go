@@ -59,7 +59,7 @@ func readGadgetProfile(item gadgetSpecimen) (map[string][]byte, maths.Box, error
 	if err != nil {
 		return nil, maths.Box{}, err
 	}
-	provider, err := manufacture.GadgetAssemblyProvider(kind)
+	provider, err := gadgets.Provider(kind)
 	if err != nil {
 		return nil, maths.Box{}, err
 	}
@@ -97,10 +97,10 @@ func saveEmbeddedGadget(renders, words string, item gadgetSpecimen) (_ string, e
 	origin := gadgetSketchOrigin{Request: words, Source: path.Join("manufactory", "manufacture", item.file), Files: map[string]string{}}
 	for local, raw := range files {
 		target := filepath.Join(folder, filepath.FromSlash(local))
-		if err := os.MkdirAll(filepath.Dir(target), folderMode); err != nil {
+		if err := receiptDisk.MkdirAll(filepath.Dir(target), folderMode); err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(target, raw, fileMode); err != nil {
+		if err := receiptDisk.WriteFile(target, raw, fileMode); err != nil {
 			return "", err
 		}
 		origin.Files[local] = fmt.Sprintf("%x", sha256.Sum256(raw))

@@ -11,6 +11,11 @@ const visualExhibitBrief = "I want a broad retro-futurist rocket museum prop"
 
 const visualExhibitPlan = `{"title":"Flight of Glass","ground":"stone","light":"daylight","elements":[{"name":"plinth","kind":"box","at":[2,-3,0],"size":[6,6,0.4],"color":"slate"},{"name":"ornament","kind":"capsule","at":[2,-3,0.4],"size":[4,4,8],"color":"ivory","accent":"copper","turn":25}]}`
 
+// TestSceneryBuildsClosedExhibitProfiles
+//
+//	tests: checkSceneryBrief, buildSceneryStudy, asksForSceneryExhibit
+//	behaviour: capsule and spire exhibits compile to closed native courses with their accent and plinth
+//	added: 2026-12-09
 func TestSceneryBuildsClosedExhibitProfiles(t *testing.T) {
 	for _, profile := range []string{"capsule", "spire"} {
 		t.Run(profile, func(t *testing.T) {
@@ -38,7 +43,15 @@ func TestSceneryBuildsClosedExhibitProfiles(t *testing.T) {
 	}
 }
 
+// TestSceneryChecksSingleExhibitSupport
+//
+//	tests: checkSceneryBrief, checkSceneryExhibit, asksForSceneryExhibit
+//	behaviour: a wrong form, a floating or displaced body, a bad accent or a repeat refuses an exhibit
+//	added: 2026-12-09
+//	anti-test of: TestSceneryBuildsClosedExhibitProfiles
 func TestSceneryChecksSingleExhibitSupport(t *testing.T) {
+	// A broken implementation that accepts any exhibit plan passes the
+	// build test, whose plans are sound, and fails here.
 	for _, edit := range [][2]string{
 		{"capsule", "gabled-hall"},
 		{`[2,-3,0.4]`, `[2,-3,0.8]`},

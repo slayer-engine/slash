@@ -12,6 +12,11 @@ import (
 	"github.com/slayer-engine/slayer/sets"
 )
 
+// TestNativePlacementGuidanceScalesWithTheSelectedCamera
+//
+//	tests: nativeCoveragePoints, nativeCoveredOrigin, nativeLayoutCoverage.separated
+//	behaviour: suggested origins stay in frame and keep their relative place at any scene scale
+//	added: 2026-12-09
 func TestNativePlacementGuidanceScalesWithTheSelectedCamera(t *testing.T) {
 	coverage := nativeLayoutCoverage{raster: &nativeRaster{eye: maths.Local(), horizontal: 1, vertical: .5},
 		fixed: [][2]float64{{.5, .5}}, separation: .2}
@@ -39,6 +44,11 @@ func TestNativePlacementGuidanceScalesWithTheSelectedCamera(t *testing.T) {
 	}
 }
 
+// TestNativeCoverageUsesAuthoredQuarterAndChecksVisibleSurfacedOrigin
+//
+//	tests: checkNativeCoverageCamera, nativeLayoutCoverage.guides, nativeLayoutCoverage.check
+//	behaviour: a visible-subjects brief reselects the quarter camera and checks origins and water height
+//	added: 2026-12-09
 func TestNativeCoverageUsesAuthoredQuarterAndChecksVisibleSurfacedOrigin(t *testing.T) {
 	home := t.TempDir()
 	raw := strings.Replace(string(sets.ClayBall()), `    front:

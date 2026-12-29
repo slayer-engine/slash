@@ -7,6 +7,11 @@ import (
 	"time"
 )
 
+// TestScriptRunsSlashCommandsAndPropagatesPipeFailure
+//
+//	tests: workflow.script
+//	behaviour: a script runs slash commands with its arguments and stops with a failed pipeline's status
+//	added: 2026-12-09
 func TestScriptRunsSlashCommandsAndPropagatesPipeFailure(t *testing.T) {
 	root := smallCheckout(t)
 	t.Chdir(root)
@@ -19,6 +24,12 @@ func TestScriptRunsSlashCommandsAndPropagatesPipeFailure(t *testing.T) {
 	}
 }
 
+// TestScriptCanHandleFailureAndReadFromStdin
+//
+//	tests: workflow.script, scriptText
+//	behaviour: a script read from standard input that handles a failure with a conditional exits zero
+//	added: 2026-12-09
+//	anti-test of: TestScriptRunsSlashCommandsAndPropagatesPipeFailure
 func TestScriptCanHandleFailureAndReadFromStdin(t *testing.T) {
 	t.Chdir(smallCheckout(t))
 	var out, errs bytes.Buffer
@@ -28,6 +39,11 @@ func TestScriptCanHandleFailureAndReadFromStdin(t *testing.T) {
 	}
 }
 
+// TestCodeObservesExactSubtestEvenAcrossWrites
+//
+//	tests: observedTest.Write
+//	behaviour: the exact subtest's run line is found even when it arrives split over several writes
+//	added: 2026-12-09
 func TestCodeObservesExactSubtestEvenAcrossWrites(t *testing.T) {
 	seen := observedTest{name: "TestRoot/alpha"}
 	for _, piece := range []string{"=== RUN   TestRoot\n", "=== RUN   TestRoot/alphabet\n", "=== RUN ", "  TestRoot/al", "pha\n"} {
@@ -41,6 +57,11 @@ func TestCodeObservesExactSubtestEvenAcrossWrites(t *testing.T) {
 	}
 }
 
+// TestCodeProgressClearsBeforeProgramOutput
+//
+//	tests: codeProgress.tick, codeStream.Write, startCodeProgress
+//	behaviour: status waits for a quiet spell, is cleared before output, and is off for a redirected stream
+//	added: 2026-12-09
 func TestCodeProgressClearsBeforeProgramOutput(t *testing.T) {
 	var display bytes.Buffer
 	start := time.Now()

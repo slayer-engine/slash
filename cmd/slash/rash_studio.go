@@ -65,7 +65,7 @@ func (inside *shell) artistSession(ctx context.Context, here interp.HandlerConte
 		fmt.Fprintln(here.Stdout, look.rashHints("Type “gadget catalog” to browse machinery, “help” for guidance, or “exit” to leave.", roleCount))
 		fmt.Fprintln(here.Stdout, look.rashHints(rashToolsHelp, roleCount))
 	}
-	_, live := terminalOf(here.Stdin, here.Stdout)
+	live := artistTerminal.Live(here.Stdin, here.Stdout)
 	if live && first == "" {
 		help()
 		fmt.Fprintln(here.Stdout, rashTabHint(look))

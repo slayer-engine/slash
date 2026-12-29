@@ -11,6 +11,11 @@ import (
 	"testing"
 )
 
+// TestRenderStatusUsesRecordedStillPath
+//
+//	tests: printRenderPictures, recordedRenderPictures
+//	behaviour: a succeeded job prints its recorded still with a black warning, and no other job's
+//	added: 2026-12-09
 func TestRenderStatusUsesRecordedStillPath(t *testing.T) {
 	folder := t.TempDir()
 	imagePath := filepath.Join(folder, "final.png")
@@ -44,6 +49,11 @@ func TestRenderStatusUsesRecordedStillPath(t *testing.T) {
 	}
 }
 
+// TestRenderStatusOnlyWarnsForZeroVisibleRGB
+//
+//	tests: pictureHasNoVisibleRGB
+//	behaviour: the black warning needs every pixel black or invisible, at a preview size
+//	added: 2026-12-09
 func TestRenderStatusOnlyWarnsForZeroVisibleRGB(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "small.png")
 	dark := image.NewNRGBA(image.Rect(0, 0, 12, 8))

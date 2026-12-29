@@ -82,7 +82,7 @@ func (chat rashSession) recoverLettering(ctx context.Context, asked request) (st
 	started := chat.now()
 	model := chat.letteringModel
 	if _, live := model.(httpModeller); live {
-		model = gameNativeModeller{base: model, out: chat.out}
+		model = letteringLane.Lane(model, chat.out)
 	}
 	reply, err := chat.authorCompletion(ctx, model, letteringPlanInstructions, requestText(asked))
 	if err != nil {
@@ -139,7 +139,7 @@ func compileLetteringStyle(reply string, asked request) (string, error) {
 	}
 
 	const letterSize, letterDepth, letterBevel = 1.0, .20, .014
-	box, err := letteringBounds(style.Words, style.Font, letterSize, letterDepth, letterBevel)
+	box, err := letteringMeasure.Measure(style.Words, style.Font, letterSize, letterDepth, letterBevel)
 	if err != nil {
 		return "", err
 	}

@@ -26,10 +26,9 @@ func (look painter) rashRoles() painter {
 	if !look.theme.coloured {
 		return look
 	}
-	personal, err := profile.Current()
-	if err != nil {
-		return look
-	}
+	// Current reads only the library's embedded files, takes no argument
+	// and consults no environment, so it cannot fail in a built binary.
+	personal, _ := profile.Current()
 	under := darkGround
 	if look.theme.name == lightTheme {
 		under = lightGround

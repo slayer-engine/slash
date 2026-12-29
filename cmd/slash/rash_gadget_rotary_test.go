@@ -10,6 +10,11 @@ import (
 	yaml "gopkg.in/yaml.v3"
 )
 
+// TestNativeGadgetCatalogueSelectsRotaryExhibitByCount
+//
+//	tests: gadgetCatalogSelection, rotaryExhibit
+//	behaviour: two and three rotor asks, in digits or words, choose the 13B and the 20B exhibits
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueSelectsRotaryExhibitByCount(t *testing.T) {
 	for _, one := range []struct{ words, id string }{
 		{"show me a three rotor rotary engine", "mazda-20b-power-unit"},
@@ -22,6 +27,17 @@ func TestNativeGadgetCatalogueSelectsRotaryExhibitByCount(t *testing.T) {
 			t.Errorf("%q chose %+v, %v", one.words, choice, err)
 		}
 	}
+}
+
+// TestRotaryAsksToDesignBuildOrCountSeveralEnginesAreNotClaimed
+//
+//	tests: gadgetCatalogSelection, rotaryExhibit
+//	behaviour: design, create, build, stage and plural rotary asks are left for the other routes
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueSelectsRotaryExhibitByCount
+func TestRotaryAsksToDesignBuildOrCountSeveralEnginesAreNotClaimed(t *testing.T) {
+	// A catalogue that opened an exhibit for any rotor count passes the
+	// selecting test and fails here.
 	for _, words := range []string{
 		"design a new three-rotor rotary engine",
 		"create a 3-rotor rotary engine",
@@ -37,6 +53,28 @@ func TestNativeGadgetCatalogueSelectsRotaryExhibitByCount(t *testing.T) {
 	}
 }
 
+// TestTheTwoAndThreeRotorExhibitsAreDistinctShippedProfiles
+//
+//	tests: gadgetCatalogSelection
+//	behaviour: the two and three rotor asks choose different profiles with different titles
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueRotaryCountMatchesShippedGeometry
+func TestTheTwoAndThreeRotorExhibitsAreDistinctShippedProfiles(t *testing.T) {
+	// A catalogue that titled both exhibits alike passes the geometry test
+	// and fails here.
+	two, errTwo := gadgetCatalogSelection("show me a 2-rotor rotary engine")
+	three, errThree := gadgetCatalogSelection("show me a 3-rotor rotary engine")
+	if errTwo != nil || errThree != nil || two.chosen.ID == three.chosen.ID || two.chosen.Title == three.chosen.Title ||
+		two.chosen.file == three.chosen.file {
+		t.Fatalf("got %+v and %+v", two.chosen, three.chosen)
+	}
+}
+
+// TestNativeGadgetCatalogueRotaryCountMatchesShippedGeometry
+//
+//	tests: readGadgetProfile
+//	behaviour: each rotor count's profile holds that many rotor solids and names its layout
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueRotaryCountMatchesShippedGeometry(t *testing.T) {
 	for _, count := range []int{2, 3} {
 		choice, err := gadgetCatalogSelection(fmt.Sprintf("show me a %d-rotor rotary engine", count))
@@ -79,6 +117,28 @@ func countTestRotarySolids(parts []testRotarySolidPart) int {
 	return total
 }
 
+// TestAnExactRotaryExhibitWithNoSketchStarterOnlySaysHowToOpenIt
+//
+//	tests: rashLoop.gadgetCatalogueCommand
+//	behaviour: with no way to start a sketch, a three rotor ask says to open a new sketch and moves nothing
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueRotaryKeepsActiveSceneUntilCountMatches
+func TestAnExactRotaryExhibitWithNoSketchStarterOnlySaysHowToOpenIt(t *testing.T) {
+	// A shell that moved its working scene with nothing to start passes the
+	// keeping test and fails here.
+	rig := newRig(t)
+	rig.loop.command(t.Context(), "show me a three rotor rotary engine")
+	wants(t, rig.out.String(), "Open a new local sketch to load that authored specimen.")
+	if rig.loop.folder != rig.folder {
+		t.Fatal("the working scene changed")
+	}
+}
+
+// TestNativeGadgetCatalogueRotaryKeepsActiveSceneUntilCountMatches
+//
+//	tests: rashLoop.gadgetCatalogueCommand
+//	behaviour: a four rotor ask keeps the scene and says so, and a three rotor ask opens its own scene
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueRotaryKeepsActiveSceneUntilCountMatches(t *testing.T) {
 	rig, next := newRig(t), newRig(t)
 	var requested []string

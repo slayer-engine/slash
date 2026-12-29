@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/slayer-engine/manufactory/gadgets/assembly"
-	"github.com/slayer-engine/manufactory/manufacture"
 	"github.com/slayer-engine/slash/rash/setdoc"
 	"github.com/slayer-engine/slayer/set"
 )
@@ -22,11 +21,11 @@ func (gadget placedGadget) pose(scene *set.Set) (assembly.SolvedPose, error) {
 	if !found {
 		return assembly.SolvedPose{}, fmt.Errorf("the recipe %q is missing", gadget.recipe)
 	}
-	kind, err := recipe.Construction()
+	kind, err := gadgets.Construction(recipe)
 	if err != nil {
 		return assembly.SolvedPose{}, err
 	}
-	provider, err := manufacture.GadgetAssemblyProvider(*kind)
+	provider, err := gadgets.Provider(*kind)
 	if err != nil {
 		return assembly.SolvedPose{}, err
 	}
@@ -39,7 +38,7 @@ func (gadget placedGadget) view(document *setdoc.Document, name string) (*setdoc
 	if err != nil {
 		return nil, assembly.SolvedPose{}, err
 	}
-	loaded, err := set.Read(document.Name(), candidate.Bytes())
+	loaded, err := setReader.Read(document.Name(), candidate.Bytes())
 	if err != nil {
 		return nil, assembly.SolvedPose{}, err
 	}

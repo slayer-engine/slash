@@ -49,10 +49,6 @@ func (work workflow) taxaMCP(call pzm.Call) error {
 			return err
 		}
 	}
-	if call.DryRun() {
-		_, err := fmt.Fprintln(call.Out(), "Serve Taxa MCP search and inspection.")
-		return err
-	}
 	server := newTaxaMCP()
 	if address != "" {
 		return serveTaxaMCP(work.ctx, work.stderr, server, address)
@@ -82,9 +78,15 @@ func loopbackListen(address string) error {
 	return nil
 }
 
+// listenMCP binds the address the MCP server listens on. Only a test
+// replaces it, to give a listener that fails.
+var listenMCP = func(ctx context.Context, address string) (net.Listener, error) {
+	return new(net.ListenConfig).Listen(ctx, "tcp", address)
+}
+
 // startSlashMCP serves the catalogue on a listener owned by the caller.
 func startSlashMCP(ctx context.Context, catalog *mcp.Server, address string) (*slashMCPHTTP, error) {
-	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", address)
+	listener, err := listenMCP(ctx, address)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +180,7 @@ func newTaxaMCP() *mcp.Server {
 
 // registerTaxaMCP exposes catalogue lookup and recipe generation.
 func registerTaxaMCP(server *mcp.Server) {
-	catalog := newTaxaView("")
+	catalog := newTaxaView("", newManufactoryLookup("", nil))
 	paths := catalog.matchingPaths("", func(string) bool { return true })
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	mcp.AddTool(server, &mcp.Tool{Name: "taxa_search", Annotations: readOnly,

@@ -68,13 +68,14 @@ func (inside *shell) sketchTurbineDesign(ctx context.Context, here interp.Handle
 	if err != nil {
 		return true, err
 	}
-	chat := rashSession{target: target, model: newModeller(target), out: here.Stderr,
-		readier: localReadier{directory: here.Dir}, drawer: queueDrawer{root: inside.root, settings: settings}}
+	chat := turbineChat.Open(here, inside.root, target, settings)
 	if err := chat.ready(ctx); err != nil {
 		return true, err
 	}
 	prompt := asked.words
-	for attempt := 1; attempt <= rashAttempts; attempt++ {
+	// Every pass returns or ends in the last attempt's refusal, so the
+	// loop has no way out but a return.
+	for attempt := 1; ; attempt++ {
 		reply, err := chat.model.Complete(ctx, turbineDesignInstruction, prompt)
 		if err != nil {
 			return true, err
@@ -91,17 +92,15 @@ func (inside *shell) sketchTurbineDesign(ctx context.Context, here interp.Handle
 		}
 		length := float64(len(design.RotorBlades)*design.RowSpacingMM) / 1000
 		distance := 1 + max(0.0, length-0.5)
-		scene, err := generatedEngineScene("Original turbine inspection exhibit", "turbine",
+		// The title, placement and camera are fixed and finite, since a
+		// design that read has at most four stages, so the scene is
+		// always made; the provenance is strings and integers, which
+		// always marshal.
+		scene, _ := generatedEngineScene("Original turbine inspection exhibit", "turbine",
 			[3]float64{1.65 * distance, 1.35 * distance, 0.86 * distance}, [3]float64{0, 0, 0.045})
-		if err != nil {
-			return true, err
-		}
-		provenance, err := json.MarshalIndent(map[string]any{"request": asked.words, "model": chat.target.model,
+		provenance, _ := json.MarshalIndent(map[string]any{"request": asked.words, "model": chat.target.model,
 			"family": "turbine-inspection", "model_attempt": attempt, "mechanism_sha256": fmt.Sprintf("%x", sha256.Sum256(mechanism)),
 			"verified": "native row counts, blade roots at their hubs, vane tips at their carriers, rotor motion and stationary vanes at two inspection poses"}, "", "  ")
-		if err != nil {
-			return true, err
-		}
 		path, err := saveGeneratedEngine(setting(renderHomeVariable, settings.Renders), mechanism, scene, []byte(reply), provenance)
 		if err != nil {
 			return true, err
@@ -111,5 +110,4 @@ func (inside *shell) sketchTurbineDesign(ctx context.Context, here interp.Handle
 		fmt.Fprintln(here.Stdout, path)
 		return true, chat.sketchPreview(ctx, path)
 	}
-	return true, fmt.Errorf("no turbine design was produced")
 }

@@ -10,6 +10,11 @@ import (
 	"github.com/slayer-engine/slash/rash/edits"
 )
 
+// TestRashDescribesTheWorkingSetWithoutAModelCall
+//
+//	tests: rashLoop.artistCommand, rashLoop.describeScene
+//	behaviour: a question about the scene reads names and framing from the set and adds no turn
+//	added: 2026-12-09
 func TestRashDescribesTheWorkingSetWithoutAModelCall(t *testing.T) {
 	rig := newRig(t)
 	rig.loop.command(t.Context(), "What’s in the scene?")
@@ -23,6 +28,11 @@ func TestRashDescribesTheWorkingSetWithoutAModelCall(t *testing.T) {
 	}
 }
 
+// TestRashRequestsFinalForExactlyTheWorkingSet
+//
+//	tests: rashLoop.artistCommand
+//	behaviour: the render words send the working set to the runner, and an edit is not render words
+//	added: 2026-12-09
 func TestRashRequestsFinalForExactlyTheWorkingSet(t *testing.T) {
 	rig := newRig(t)
 	var submitted string
@@ -39,6 +49,11 @@ func TestRashRequestsFinalForExactlyTheWorkingSet(t *testing.T) {
 	}
 }
 
+// TestRashAuthorPromptCanExplainItselfAfterABlankLine
+//
+//	tests: rashSession.prompts
+//	behaviour: at a terminal a blank line is skipped and a help question gets the prompt's help
+//	added: 2026-12-09
 func TestRashAuthorPromptCanExplainItselfAfterABlankLine(t *testing.T) {
 	chat, _, _, out := opened(t)
 	chat.terminal = true
@@ -47,6 +62,11 @@ func TestRashAuthorPromptCanExplainItselfAfterABlankLine(t *testing.T) {
 	wants(t, out.String(), "Describe a scene to sketch", "clay ball", "set path")
 }
 
+// TestRashFinalWaitsForTheArtistToChooseAPendingSketch
+//
+//	tests: rashLoop.artistCommand
+//	behaviour: with a sketch pending, the render words queue nothing and discard drops the sketch
+//	added: 2026-12-09
 func TestRashFinalWaitsForTheArtistToChooseAPendingSketch(t *testing.T) {
 	rig := newRig(t)
 	rig.loop.pending = &edits.Revision{}
@@ -62,6 +82,11 @@ func TestRashFinalWaitsForTheArtistToChooseAPendingSketch(t *testing.T) {
 	}
 }
 
+// TestRashAdviceQuestionLeavesThePictureAndPendingChoiceAlone
+//
+//	tests: rashLoop.sceneAdvice, rashLoop.artistCommand
+//	behaviour: a how question about light gets light advice and changes nothing, a polite edit is not one
+//	added: 2026-12-09
 func TestRashAdviceQuestionLeavesThePictureAndPendingChoiceAlone(t *testing.T) {
 	rig := newRig(t)
 	before := rig.loop.session.Document().Hash()

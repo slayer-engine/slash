@@ -14,6 +14,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// TestSlashStartsAndStopsTaxaAndCodeMCP
+//
+//	tests: shell.openMCP
+//	behaviour: at a terminal slash serves taxa and code tools over loopback and stops serving on exit
+//	added: 2026-12-09
 func TestSlashStartsAndStopsTaxaAndCodeMCP(t *testing.T) {
 	root := smallCheckout(t)
 	put(t, root, "undocumented/code.go", "package undocumented\nfunc Doubled(n int) int { return n * 2 }\n")
@@ -79,6 +84,11 @@ func TestSlashStartsAndStopsTaxaAndCodeMCP(t *testing.T) {
 	}
 }
 
+// TestSlashMCPOff
+//
+//	tests: shell.openMCP
+//	behaviour: the address off opens no listener and gives a stop function that does nothing
+//	added: 2026-12-09
 func TestSlashMCPOff(t *testing.T) {
 	inside := &shell{out: io.Discard}
 	stop, err := inside.openMCP(t.Context(), "off")

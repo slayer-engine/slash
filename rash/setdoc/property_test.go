@@ -46,6 +46,11 @@ func valueSpan(source, key string) (int, int) {
 	return start, start + strings.IndexByte(source[start:], '\n')
 }
 
+// TestPropertyBytesOutsideTheNumberAreUntouched
+//
+//	tests: Document.WithNumber, Document.Bytes
+//	behaviour: an edit rewrites the number's own bytes and leaves every byte before and after it
+//	added: 2026-12-09
 func TestPropertyBytesOutsideTheNumberAreUntouched(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		document, keys := randomDocument(t)
@@ -68,6 +73,11 @@ func TestPropertyBytesOutsideTheNumberAreUntouched(t *testing.T) {
 	})
 }
 
+// TestPropertyNumberReadsBackWhatWasWritten
+//
+//	tests: Document.WithNumber, Document.Number
+//	behaviour: a number written at a key reads back as exactly the value written
+//	added: 2026-12-09
 func TestPropertyNumberReadsBackWhatWasWritten(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		document, keys := randomDocument(t)
@@ -80,6 +90,11 @@ func TestPropertyNumberReadsBackWhatWasWritten(t *testing.T) {
 	})
 }
 
+// TestPropertyNewKeyReadsBackAndIsTheOnlyChange
+//
+//	tests: Document.WithNumber, Document.Has, Document.Changed
+//	behaviour: a new key is added at the start, reads back its value and is the only changed path
+//	added: 2026-12-09
 func TestPropertyNewKeyReadsBackAndIsTheOnlyChange(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		document, keys := randomDocument(t)
@@ -103,6 +118,11 @@ func TestPropertyNewKeyReadsBackAndIsTheOnlyChange(t *testing.T) {
 	})
 }
 
+// TestPropertyChangedNamesExactlyTheEditedPath
+//
+//	tests: Document.Changed, Document.WithNumber
+//	behaviour: an edit to a value is named by Changed, and an edit to the same value is named nowhere
+//	added: 2026-12-09
 func TestPropertyChangedNamesExactlyTheEditedPath(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		document, keys := randomDocument(t)
@@ -126,15 +146,19 @@ func TestPropertyChangedNamesExactlyTheEditedPath(t *testing.T) {
 	})
 }
 
-func TestPropertyBytesSurviveAReadAndAWrite(t *testing.T) {
+// TestPropertyAValueSurvivesBeingWrittenAndReadAgain
+//
+//	tests: NewDocument, Document.Bytes, Document.WithNumber, Document.Number
+//	behaviour: a value written at a key is read back from a document made again of the written bytes
+//	added: 2026-12-09
+func TestPropertyAValueSurvivesBeingWrittenAndReadAgain(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		document, keys := randomDocument(t)
 		path := mustPath(t, rapid.SampledFrom(keys).Draw(t, "key"))
-		edited := mustWith(t, document, path, drawValue(t))
-		first := mustBytes(t, edited)
-		second := mustBytes(t, mustDocument(t, first))
-		if first != second {
-			t.Fatalf("first\n%s\nsecond\n%s", first, second)
+		value := drawValue(t)
+		written := mustBytes(t, mustWith(t, document, path, value))
+		if got := mustNumber(t, mustDocument(t, written), path); got != value {
+			t.Fatalf("wrote %v, read %v from\n%s", value, got, written)
 		}
 	})
 }

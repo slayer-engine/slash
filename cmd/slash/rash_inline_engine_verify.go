@@ -33,7 +33,7 @@ func verifyInlineEngine(raw []byte, design inlineEngineDesign) (inlineEngineChec
 	if err != nil {
 		return report, fmt.Errorf("read the generated native assembly: %w", err)
 	}
-	provider, err := manufacture.GadgetAssemblyProvider(kind)
+	provider, err := gadgets.Provider(kind)
 	if err != nil {
 		return report, err
 	}

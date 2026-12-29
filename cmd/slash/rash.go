@@ -16,7 +16,6 @@ import (
 	"github.com/slayer-engine/scrith/slayerconfig"
 	"github.com/slayer-engine/slayer/sets"
 	"golang.org/x/term"
-	yaml "gopkg.in/yaml.v3"
 	"mvdan.cc/sh/v3/interp"
 )
 
@@ -104,7 +103,7 @@ func (chat rashSession) check(text string, asked request) (string, []string,
 		return text, nil, err
 	}
 	set[schemaKey] = schemaURL
-	raw, err := yaml.Marshal(set)
+	raw, err := encoder.Marshal(set)
 	if err != nil {
 		return text, nil, err
 	}
@@ -382,16 +381,16 @@ func (chat rashSession) drawn(ctx context.Context, asked request, text string, c
 // save writes a checked set in a new dated folder under the renders home.
 func (chat rashSession) save(text string) (string, error) {
 	frames := filepath.Join(chat.renders, stillsName)
-	if err := os.MkdirAll(frames, folderMode); err != nil {
+	if err := files.MkdirAll(frames, folderMode); err != nil {
 		return "", err
 	}
 	date := chat.now().Format(dateLayout)
-	folder, err := os.MkdirTemp(frames, date+"-"+rashFolder+"-")
+	folder, err := files.MkdirTemp(frames, date+"-"+rashFolder+"-")
 	if err != nil {
 		return "", err
 	}
 	path := filepath.Join(folder, setFileName)
-	if err = os.WriteFile(path, []byte(text), fileMode); err != nil {
+	if err = files.WriteFile(path, []byte(text), fileMode); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -565,16 +564,12 @@ func (inside *shell) authorRash(ctx context.Context, here interp.HandlerContext,
 		return fail(here, err.Error())
 	}
 	if len(options.words) == nothing {
-		completion := &rashCompleter{standaloneCloud: options.provider != rashLocal}
+		// A bare local rash opened the artist session above, so a prompt
+		// here belongs to a cloud or native provider, which offers no
+		// gadget choices to complete.
+		completion := &rashCompleter{standaloneCloud: true}
 		chat.authorGadget = func(ctx context.Context, asked request) (bool, error) {
-			handled, err := inside.sketchMachinery(ctx, here, options.provider, asked)
-			if handled && err == nil && !completion.standaloneCloud {
-				completion.choices = nil
-				if choice, err := gadgetCatalogSelection(asked.words); err == nil {
-					completion.choices = choice.choices
-				}
-			}
-			return handled, err
+			return inside.sketchMachinery(ctx, here, options.provider, asked)
 		}
 		read := inside.rashReader(here.Stdin, here.Stdout, completion)
 		chat.prompts(ctx, read, chat.paint.rashPrompt(name))
@@ -610,29 +605,29 @@ func (inside *shell) openRash(here interp.HandlerContext, provider rashProvider)
 		target, model, err = configuredNativeAdapter(here.Stderr)
 	} else {
 		target, err = authorTarget(here.Dir, provider, settings)
-		model = newModeller(target)
+		model = servers.Model(target)
 	}
 	if err != nil {
 		return rashSession{}, "", err
 	}
-	raw, err := readSchemaSource(inside.root)
+	raw, err := schemas.Source(inside.root)
 	if err != nil {
 		return rashSession{}, "", err
 	}
-	schema, err := compactSchema(raw)
+	schema, err := schemas.Compact(raw)
 	if err != nil {
 		return rashSession{}, "", err
 	}
 	var grounding []authorSchemaFragment
 	var lettering Modeller
 	if !target.remote() && provider != rashMLX {
-		grounding, err = authorSchemaGrounding(raw)
+		grounding, err = schemas.Ground(raw)
 		if err != nil {
 			return rashSession{}, "", err
 		}
 		small := target
 		small.outputTokens = letteringRescueTokens
-		lettering = newModeller(small)
+		lettering = servers.Model(small)
 	}
 	renders := setting(renderHomeVariable, settings.Renders)
 	if !filepath.IsAbs(renders) {
@@ -640,14 +635,18 @@ func (inside *shell) openRash(here interp.HandlerContext, provider rashProvider)
 	}
 	instruction := instructionFor(schema, manufacture.KindNames(),
 		string(sets.ClayBall()))
+	var drawer Drawer = queueDrawer{root: inside.root, settings: settings}
+	if inside.drawer != nil {
+		drawer = inside.drawer
+	}
 	output, isFile := here.Stdout.(*os.File)
 	var trace *[]sceneAuthorTurn
 	if !target.remote() {
 		trace = new([]sceneAuthorTurn)
 	}
 	return rashSession{model: model, letteringModel: lettering, target: target,
-		readier: localReadier{directory: here.Dir},
-		drawer:  queueDrawer{root: inside.root, settings: settings}, instruction: instruction,
+		readier: servers.Readier(here.Dir),
+		drawer:  drawer, instruction: instruction,
 		authorSchema: grounding, schemaSource: raw, trace: trace,
 		renders: renders, out: here.Stdout, now: time.Now,
 		paint:    inside.rashPainterFor(here.Stdin, here.Stdout),

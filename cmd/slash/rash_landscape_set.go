@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/slayer-engine/manufactory/manufacture"
 	"github.com/slayer-engine/scrith/maths"
 	"github.com/slayer-engine/slayer/session/placement"
 	"gopkg.in/yaml.v3"
@@ -30,12 +29,10 @@ func landscapeFootprints(subjects []landscapeSubject) ([]landscapeFootprint, flo
 	var footprints []landscapeFootprint
 	unit := .5
 	for _, item := range subjects {
-		kind, err := manufacture.KindNamed(item.Kind)
-		if err != nil || manufacture.Deforms(kind) {
+		if !gadgets.Static(item.Kind) {
 			return nil, 0, fmt.Errorf("%q has no static native placement extent", item.Kind)
 		}
-		seed := manufacture.Sow(placement.Seed(landscapeSeed, item.Seed))
-		box, err := manufacture.ExtentOf(kind, seed)
+		box, err := gadgets.Extent(item.Kind, placement.Seed(landscapeSeed, item.Seed))
 		if err != nil || !finiteFrameBox(box) {
 			return nil, 0, fmt.Errorf("%q has no finite native extent for this seed", item.Kind)
 		}

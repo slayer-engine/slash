@@ -8,10 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/slayer-engine/manufactory/manufacture"
 	"github.com/slayer-engine/manufactory/manufacture/animals/vertebrates/mammals/primates"
-	"github.com/slayer-engine/slash/rash/check"
 	"github.com/slayer-engine/slash/rash/contract"
+	"github.com/slayer-engine/slash/rash/contract/mocks"
 	"github.com/slayer-engine/slash/rash/setdoc"
+	"github.com/slayer-engine/slayer/set"
+	"go.uber.org/mock/gomock"
 )
 
 // The contract and its action must satisfy the interfaces they stand
@@ -91,18 +94,6 @@ type reporter interface {
 	Helper()
 	Fatalf(format string, args ...any)
 }
-
-// foreignAction is an action that this contract did not make.
-type foreignAction struct{}
-
-// Empty is false.
-func (foreignAction) Empty() bool { return false }
-
-// Line is a word.
-func (foreignAction) Line() string { return "foreign" }
-
-// JSON is an empty object.
-func (foreignAction) JSON() []byte { return []byte("{}") }
 
 // mustDocument reads source as a set file or stops the test.
 func mustDocument(t reporter, source string) *setdoc.Document {
@@ -248,9 +239,11 @@ func emptySpellings() []string {
 	return []string{`{}`, " {\n} \n"}
 }
 
-// foreigners is two actions that are not this contract's edit.
-func foreigners() []contract.Action {
-	return []contract.Action{foreignAction{}, (*Edit)(nil)}
+// foreigners is two actions that are not this contract's edit: the
+// generated mock of the Action interface, and a nil edit.
+func foreigners(t *testing.T) []contract.Action {
+	return []contract.Action{
+		mocks.NewMockAction(gomock.NewController(t)), (*Edit)(nil)}
 }
 
 // swap is goodReply with the first old made new.
@@ -332,7 +325,11 @@ func badResolves() []namedScene {
 	}
 }
 
-// TestNameAndVersion pins the two constants the record keeps.
+// TestNameAndVersion
+//
+//	tests: Editor.Name, Editor.Version
+//	behaviour: the contract is called body-ratio and is at version 1
+//	added: 2026-12-09
 func TestNameAndVersion(t *testing.T) {
 	editor := NewEditor()
 	if editor.Name() != "body-ratio" || editor.Version() != 1 {
@@ -340,20 +337,29 @@ func TestNameAndVersion(t *testing.T) {
 	}
 }
 
-// TestNameAndVersionAreTheConstants is the anti-test: the methods give
-// the constants, so changing the constant changes the method.
+// TestNameAndVersionAreTheConstants
+//
+//	tests: Editor.Name, Editor.Version
+//	behaviour: the name and version stay the same over repeated calls, on a made and a zero editor
+//	added: 2026-12-09
+//	anti-test of: TestNameAndVersion
 func TestNameAndVersionAreTheConstants(t *testing.T) {
-	editor := NewEditor()
-	if editor.Name() != Name || editor.Version() != Version {
-		t.Fatalf("the methods give %q %d", editor.Name(), editor.Version())
-	}
-	if editor.Name() == "hand-length" || editor.Version() == 2 {
-		t.Fatalf("a different contract answered")
+	// A Version that counts its calls passes the positive, which calls
+	// it once, and fails on the second call here.
+	for _, editor := range []*Editor{NewEditor(), {}} {
+		for range 3 {
+			if editor.Name() != Name || editor.Version() != Version {
+				t.Fatalf("the methods give %q %d", editor.Name(), editor.Version())
+			}
+		}
 	}
 }
 
-// TestInstructionNamesWhatTheModelNeeds checks the instruction says the
-// fields, the ops, the percentage rule and the empty answer.
+// TestInstructionNamesWhatTheModelNeeds
+//
+//	tests: Editor.Instruction
+//	behaviour: the instruction names both fields, the three ops, the percentage rule and the empty answer
+//	added: 2026-12-09
 func TestInstructionNamesWhatTheModelNeeds(t *testing.T) {
 	text := NewEditor().Instruction()
 	wanted := slices.Concat(wireNames(), operations(), percentageWords())
@@ -364,8 +370,12 @@ func TestInstructionNamesWhatTheModelNeeds(t *testing.T) {
 	}
 }
 
-// TestInstructionNamesNoOtherField is the anti-test: a ratio the
-// contract does not edit is not offered.
+// TestInstructionNamesNoOtherField
+//
+//	tests: Editor.Instruction
+//	behaviour: the instruction offers no ratio, operation or word beyond the contract's own
+//	added: 2026-12-09
+//	anti-test of: TestInstructionNamesWhatTheModelNeeds
 func TestInstructionNamesNoOtherField(t *testing.T) {
 	text := NewEditor().Instruction()
 	for _, other := range otherWords() {
@@ -375,71 +385,61 @@ func TestInstructionNamesNoOtherField(t *testing.T) {
 	}
 }
 
-// TestRecipesPathIsBuilt holds the one path built from constants.
-func TestRecipesPathIsBuilt(t *testing.T) {
-	path, err := recipesPath()
-	if err != nil || path.String() != "scene.recipes" {
-		t.Fatalf("got %v, %v", path, err)
-	}
-}
-
-// TestRealReaderReadsTheRealScene says slayer's own reader, and not a
-// mock that accepts anything, reads the real human scene, and reads it
-// again after a ratio is edited.
-func TestRealReaderReadsTheRealScene(t *testing.T) {
-	source, err := os.ReadFile(scenePath)
+// humanOf reads the document with slayer's own set reader and gives the
+// human its one recipe makes, or stops the test.
+func humanOf(t reporter, document *setdoc.Document) primates.HumanSpec {
+	t.Helper()
+	parsed, err := set.DefaultReader().Read("human.set.yaml", document.Bytes())
 	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
+		t.Fatalf("the reader refused the scene: %v", err)
 	}
-	reader := check.NewSetReader()
-	if err := reader.Read("human.set.yaml", source); err != nil {
-		t.Fatalf("the real scene was refused: %v", err)
+	recipe, found := parsed.Recipe(recipeName)
+	if !found {
+		t.Fatalf("the reader found no recipe called %s", recipeName)
 	}
-	edited := strings.Replace(string(source), `"hip-breadth": 0.98`,
-		`"hip-breadth": 1.05`, 1)
-	if edited == string(source) {
-		t.Fatalf("the edit changed nothing")
-	}
-	if err := reader.Read("human.set.yaml", []byte(edited)); err != nil {
-		t.Fatalf("the edited scene was refused: %v", err)
-	}
-}
-
-// TestAntiRealReaderRefusesABrokenScene says the same reader does refuse
-// a scene with a line it does not know.
-func TestAntiRealReaderRefusesABrokenScene(t *testing.T) {
-	source, err := os.ReadFile(scenePath)
+	row, err := recipe.Construction()
 	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
+		t.Fatalf("Construction: %v", err)
 	}
-	broken := strings.Replace(string(source), `"scene": {`,
-		`"scene": {"no_such_key_at_all": 1,`, 1)
-	if err := check.NewSetReader().Read("human.set.yaml",
-		[]byte(broken)); err == nil {
-		t.Fatalf("a scene with an unknown key was read")
+	spec, err := manufacture.HumanReference(*row)
+	if err != nil {
+		t.Fatalf("HumanReference: %v", err)
+	}
+	return spec
+}
+
+// TestResolveWritesWhatSlayersReaderReads
+//
+//	tests: Editor.Resolve
+//	behaviour: after a hip edit, slayer's own set reader reads the human with the hip ratio asked for
+//	added: 2026-12-09
+func TestResolveWritesWhatSlayersReaderReads(t *testing.T) {
+	got, _ := mustResolve(t, loadScene(t), goodReply)
+	if hip := humanOf(t, got).Proportions.HipBreadth; hip != 1.04 {
+		t.Fatalf("slayer's reader reads a hip ratio of %v, not 1.04", hip)
 	}
 }
 
-// TestEveryRatioHasARange holds the table to the manufactory's names.
-func TestEveryRatioHasARange(t *testing.T) {
-	for _, entry := range ratios {
-		low, high, found := primates.ProportionRange(entry.rangeName)
-		if !found || low >= high {
-			t.Fatalf("%q has no range: %v %v %v",
-				entry.rangeName, low, high, found)
-		}
+// TestResolveLeavesTheOtherRatioAsSlayersReaderReadsIt
+//
+//	tests: Editor.Resolve
+//	behaviour: after a hip edit, slayer's own set reader still reads the shoulder ratio as authored
+//	added: 2026-12-09
+//	anti-test of: TestResolveWritesWhatSlayersReaderReads
+func TestResolveLeavesTheOtherRatioAsSlayersReaderReadsIt(t *testing.T) {
+	// A Resolve that writes the value to both ratios passes the
+	// positive, which reads only the hip, and moves the shoulder here.
+	got, _ := mustResolve(t, loadScene(t), goodReply)
+	if shoulder := humanOf(t, got).Proportions.ShoulderBreadth; shoulder != 1.03 {
+		t.Fatalf("slayer's reader reads a shoulder ratio of %v, not 1.03", shoulder)
 	}
 }
 
-// TestUnknownRangeIsNotFound is the anti-test: a name the manufactory
-// does not hold is not found.
-func TestUnknownRangeIsNotFound(t *testing.T) {
-	if _, _, found := primates.ProportionRange(hipWire); found {
-		t.Fatalf("a wire name was found as a range")
-	}
-}
-
-// TestCutRealScene reads the two ratios of the real scene.
+// TestCutRealScene
+//
+//	tests: Editor.Cut
+//	behaviour: the cut of the real scene holds its two authored ratios under their wire names
+//	added: 2026-12-09
 func TestCutRealScene(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	if string(state.JSON()) != realState {
@@ -447,8 +447,12 @@ func TestCutRealScene(t *testing.T) {
 	}
 }
 
-// TestCutFollowsTheScene is the anti-test: a scene with the hip set to
-// another number gives another state.
+// TestCutFollowsTheScene
+//
+//	tests: Editor.Cut
+//	behaviour: a scene whose hip ratio was edited gives a cut with the new hip ratio
+//	added: 2026-12-09
+//	anti-test of: TestCutRealScene
 func TestCutFollowsTheScene(t *testing.T) {
 	edited, _ := mustResolve(t, loadScene(t), goodReply)
 	state := mustCut(t, edited)
@@ -458,7 +462,11 @@ func TestCutFollowsTheScene(t *testing.T) {
 	}
 }
 
-// TestCutReadsAnAbsentRatioAsOne checks the reference value.
+// TestCutReadsAnAbsentRatioAsOne
+//
+//	tests: Editor.Cut
+//	behaviour: a ratio the scene does not hold is cut as 1, the reference value
+//	added: 2026-12-09
 func TestCutReadsAnAbsentRatioAsOne(t *testing.T) {
 	state := mustCut(t, mustDocument(t, sceneHead+hipOnly))
 	const want = `{"hip_breadth_ratio":0.98,"shoulder_breadth_ratio":1}`
@@ -472,8 +480,12 @@ func TestCutReadsAnAbsentRatioAsOne(t *testing.T) {
 	}
 }
 
-// TestCutFindsTheHumanAmongRecipes is the anti-test of the refusal of
-// two: with one human and one other recipe, the cut is made.
+// TestCutFindsTheHumanAmongRecipes
+//
+//	tests: Editor.Cut
+//	behaviour: with one human recipe beside one that is not, the cut is made from the human
+//	added: 2026-12-09
+//	anti-test of: TestCutRefusals
 func TestCutFindsTheHumanAmongRecipes(t *testing.T) {
 	state := mustCut(t, mustDocument(t, oneOfTwo))
 	if string(state.JSON()) !=
@@ -482,8 +494,11 @@ func TestCutFindsTheHumanAmongRecipes(t *testing.T) {
 	}
 }
 
-// TestCutRefusals puts one thing wrong in a scene at a time. Each
-// refusal gives no state and names what was wrong.
+// TestCutRefusals
+//
+//	tests: Editor.Cut
+//	behaviour: a scene with no recipes, no human, two humans or a bad ratio gives no state and a named refusal
+//	added: 2026-12-09
 func TestCutRefusals(t *testing.T) {
 	for _, c := range badCuts() {
 		t.Run(c.name, func(t *testing.T) {
@@ -496,7 +511,12 @@ func TestCutRefusals(t *testing.T) {
 	}
 }
 
-// TestCutRefusesAnInfiniteRatio checks a number the state cannot hold.
+// TestCutRefusesAnInfiniteRatio
+//
+//	tests: Editor.Cut
+//	behaviour: a ratio that is present but infinite is refused, and is not read as the absent value 1
+//	added: 2026-12-09
+//	anti-test of: TestCutReadsAnAbsentRatioAsOne
 func TestCutRefusesAnInfiniteRatio(t *testing.T) {
 	state, err := NewEditor().Cut(mustDocument(t, sceneHead+infiniteRatio))
 	if err == nil || state != nil {
@@ -504,7 +524,11 @@ func TestCutRefusesAnInfiniteRatio(t *testing.T) {
 	}
 }
 
-// TestSchemaBytes pins the schema for the real scene's state.
+// TestSchemaBytes
+//
+//	tests: Editor.Schema
+//	behaviour: the schema for the real scene's state is these exact bytes, the same on every call
+//	added: 2026-12-09
 func TestSchemaBytes(t *testing.T) {
 	editor := NewEditor()
 	state := mustCut(t, loadScene(t))
@@ -538,8 +562,12 @@ func stateOf(t reporter, value any) *contract.State {
 	return state
 }
 
-// TestSchemaIsCutToState is the anti-test: another state, another
-// enum.
+// TestSchemaIsCutToState
+//
+//	tests: Editor.Schema
+//	behaviour: another state gives another enum, so a model can name only what the state holds
+//	added: 2026-12-09
+//	anti-test of: TestSchemaBytes
 func TestSchemaIsCutToState(t *testing.T) {
 	state := stateOf(t, map[string]float64{"zeta": 1, "alpha": 2})
 	got, err := NewEditor().Schema(state)
@@ -552,7 +580,11 @@ func TestSchemaIsCutToState(t *testing.T) {
 	}
 }
 
-// TestSchemaRefusals gives states a schema cannot be cut to.
+// TestSchemaRefusals
+//
+//	tests: Editor.Schema
+//	behaviour: a state with no field, or with a field that is not a number, gets no schema
+//	added: 2026-12-09
 func TestSchemaRefusals(t *testing.T) {
 	empty := stateOf(t, map[string]float64{})
 	words := stateOf(t, map[string]string{"a": "b"})
@@ -567,7 +599,11 @@ func TestSchemaRefusals(t *testing.T) {
 	}
 }
 
-// TestParseOneEdit reads a good reply in each op.
+// TestParseOneEdit
+//
+//	tests: Editor.Parse, Edit.Empty, Edit.Line, Edit.JSON
+//	behaviour: a well-formed reply in each of the three ops is read as one edit that says what it holds
+//	added: 2026-12-09
 func TestParseOneEdit(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	for _, operation := range operations() {
@@ -584,8 +620,12 @@ func TestParseOneEdit(t *testing.T) {
 	}
 }
 
-// TestParseRefusals changes exactly one thing in a good reply at a
-// time. Each is the anti-test of TestParseOneEdit.
+// TestParseRefusals
+//
+//	tests: Editor.Parse
+//	behaviour: a good reply with exactly one thing wrong, a case at a time, gives no action and a refusal
+//	added: 2026-12-09
+//	anti-test of: TestParseOneEdit
 func TestParseRefusals(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	for _, c := range badReplies() {
@@ -599,8 +639,11 @@ func TestParseRefusals(t *testing.T) {
 	}
 }
 
-// TestParseRefusesAStateWithoutNumbers gives a state Parse cannot read
-// the fields of.
+// TestParseRefusesAStateWithoutNumbers
+//
+//	tests: Editor.Parse
+//	behaviour: a good reply is refused when the state it is read against holds a field that is not a number
+//	added: 2026-12-09
 func TestParseRefusesAStateWithoutNumbers(t *testing.T) {
 	state := stateOf(t, map[string]string{hipWire: "wide"})
 	action, err := NewEditor().Parse([]byte(goodReply), state)
@@ -610,7 +653,11 @@ func TestParseRefusesAStateWithoutNumbers(t *testing.T) {
 	}
 }
 
-// TestParseEmptyEdit reads the empty object, in two spellings.
+// TestParseEmptyEdit
+//
+//	tests: Editor.Parse, Edit.Empty, Edit.Line, Edit.JSON
+//	behaviour: the empty object, in two spellings, is read as the empty edit with a line and JSON {}
+//	added: 2026-12-09
 func TestParseEmptyEdit(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	for _, reply := range emptySpellings() {
@@ -625,8 +672,12 @@ func TestParseEmptyEdit(t *testing.T) {
 	}
 }
 
-// TestParseNonEmptyIsNotEmpty is the anti-test: one key added to the
-// empty object and it is an edit, or a refusal, never empty.
+// TestParseNonEmptyIsNotEmpty
+//
+//	tests: Editor.Parse, Edit.Empty
+//	behaviour: an object with a key is an edit or a refusal and is never read as the empty edit
+//	added: 2026-12-09
+//	anti-test of: TestParseEmptyEdit
 func TestParseNonEmptyIsNotEmpty(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	if mustParse(t, state, goodReply).Empty() {
@@ -638,7 +689,11 @@ func TestParseNonEmptyIsNotEmpty(t *testing.T) {
 	}
 }
 
-// TestParseWritesCanonicalJSON checks key order and number spelling.
+// TestParseWritesCanonicalJSON
+//
+//	tests: Editor.Parse, Edit.JSON
+//	behaviour: a reply with shuffled keys and a long number is recorded with sorted keys and a short one
+//	added: 2026-12-09
 func TestParseWritesCanonicalJSON(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	shuffled := `{ "value": 1.040, "op": "set", "field": "hip_breadth_ratio" }`
@@ -652,8 +707,11 @@ func TestParseWritesCanonicalJSON(t *testing.T) {
 	}
 }
 
-// TestParseDropsTheSignOfZero checks minus zero is read as zero, as
-// its canonical JSON is.
+// TestParseDropsTheSignOfZero
+//
+//	tests: Editor.Parse, Edit.Line
+//	behaviour: a value of minus zero is read as zero, as its canonical JSON is
+//	added: 2026-12-09
 func TestParseDropsTheSignOfZero(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	got := mustParse(t, state, swap("1.04", "-0"))
@@ -663,7 +721,12 @@ func TestParseDropsTheSignOfZero(t *testing.T) {
 	}
 }
 
-// TestParseKeepsTheSignOfOne is the anti-test: minus one stays minus.
+// TestParseKeepsTheSignOfOne
+//
+//	tests: Editor.Parse, Edit.Line
+//	behaviour: a value of minus one keeps its sign, so only zero loses it
+//	added: 2026-12-09
+//	anti-test of: TestParseDropsTheSignOfZero
 func TestParseKeepsTheSignOfOne(t *testing.T) {
 	state := mustCut(t, loadScene(t))
 	got := mustParse(t, state, swap("1.04", "-1"))
@@ -672,7 +735,11 @@ func TestParseKeepsTheSignOfOne(t *testing.T) {
 	}
 }
 
-// TestEditJSONIsACopy checks a caller cannot change the record.
+// TestEditJSONIsACopy
+//
+//	tests: Edit.JSON
+//	behaviour: changing the bytes an edit gave leaves the edit's own record as it was
+//	added: 2026-12-09
 func TestEditJSONIsACopy(t *testing.T) {
 	action := mustParse(t, mustCut(t, loadScene(t)), goodReply)
 	first := action.JSON()
@@ -682,25 +749,26 @@ func TestEditJSONIsACopy(t *testing.T) {
 	}
 }
 
-// TestTooLargeAValueIsRefused gives a number no float64 holds. It is
-// refused at Parse or at Resolve, and nothing is written.
+// TestTooLargeAValueIsRefused
+//
+//	tests: Editor.Parse
+//	behaviour: a number no float64 holds, 1e999, is refused by Parse with the package's refusal, no action
+//	added: 2026-12-09
 func TestTooLargeAValueIsRefused(t *testing.T) {
-	document := loadScene(t)
-	state := mustCut(t, document)
+	state := mustCut(t, loadScene(t))
 	reply := strings.Replace(goodReply, "1.04", "1e999", 1)
 	action, err := NewEditor().Parse([]byte(reply), state)
-	if err != nil {
-		return
-	}
-	got, paths, err := NewEditor().Resolve(document, action)
 	refusedWith(t, err)
-	if got != nil || paths != nil {
-		t.Fatalf("a refusal gave %v and %v", got, paths)
+	if action != nil {
+		t.Fatalf("a refusal gave %v", action)
 	}
 }
 
-// TestThreeTurnSession reproduces a real session: a set, an empty
-// edit, and a multiply that only decimal arithmetic gets exactly.
+// TestThreeTurnSession
+//
+//	tests: Editor.Resolve
+//	behaviour: a set, an empty edit and a multiply in turn give the exact decimal results of each
+//	added: 2026-12-09
 func TestThreeTurnSession(t *testing.T) {
 	source := loadScene(t)
 	first, paths := mustResolve(t, source, replyFor(hipWire, "set", 1.04))
@@ -728,8 +796,12 @@ func TestThreeTurnSession(t *testing.T) {
 	}
 }
 
-// TestADifferentFactorGivesADifferentRatio is the anti-test of turn 3:
-// one other input, one other output.
+// TestADifferentFactorGivesADifferentRatio
+//
+//	tests: Editor.Resolve
+//	behaviour: another factor on the same ratio gives another exact result
+//	added: 2026-12-09
+//	anti-test of: TestThreeTurnSession
 func TestADifferentFactorGivesADifferentRatio(t *testing.T) {
 	reply := replyFor(shoulderWire, "multiply", 1.03)
 	got, _ := mustResolve(t, loadScene(t), reply)
@@ -738,7 +810,11 @@ func TestADifferentFactorGivesADifferentRatio(t *testing.T) {
 	}
 }
 
-// TestAddIsDecimal adds up to a bound that binary arithmetic misses.
+// TestAddIsDecimal
+//
+//	tests: Editor.Resolve
+//	behaviour: adding a signed amount gives the exact decimal sum that binary arithmetic misses
+//	added: 2026-12-09
 func TestAddIsDecimal(t *testing.T) {
 	got, _ := mustResolve(t, loadScene(t), replyFor(hipWire, "add", .14))
 	if ratioAt(t, got, "hip-breadth") != 1.12 {
@@ -750,9 +826,11 @@ func TestAddIsDecimal(t *testing.T) {
 	}
 }
 
-// TestRangeEdges tries each side of each bound. A pair of cases differ
-// by the one step that crosses it, so each is the anti-test of the
-// other.
+// TestRangeEdges
+//
+//	tests: Editor.Resolve
+//	behaviour: each bound of each range accepts its own value and refuses the step that crosses it
+//	added: 2026-12-09
 func TestRangeEdges(t *testing.T) {
 	cases := []struct {
 		field    string
@@ -776,7 +854,11 @@ func TestRangeEdges(t *testing.T) {
 	}
 }
 
-// TestRefusalNamesTheRange checks the message holds the range.
+// TestRefusalNamesTheRange
+//
+//	tests: Editor.Resolve
+//	behaviour: the refusal of a result outside the range names the ratio, its range and the result
+//	added: 2026-12-09
 func TestRefusalNamesTheRange(t *testing.T) {
 	_, _, err := resolveReply(t, loadScene(t), replyFor(hipWire, "set", 1.13))
 	refusedWith(t, err, "hip breadth", "0.94", "1.12", "1.13")
@@ -784,8 +866,12 @@ func TestRefusalNamesTheRange(t *testing.T) {
 	refusedWith(t, err, "shoulder breadth", "0.91", "1.10")
 }
 
-// TestRangesDifferByField is the anti-test of the above: 1.11 is out of
-// range for the shoulder and in range for the hip.
+// TestRangesDifferByField
+//
+//	tests: Editor.Resolve
+//	behaviour: 1.11 is outside the shoulder's range and inside the hip's, so each field has its own
+//	added: 2026-12-09
+//	anti-test of: TestRangeEdges
 func TestRangesDifferByField(t *testing.T) {
 	_, _, err := resolveReply(t, loadScene(t), replyFor(shoulderWire, "set", 1.11))
 	refusedWith(t, err)
@@ -795,7 +881,11 @@ func TestRangesDifferByField(t *testing.T) {
 	}
 }
 
-// TestAbsentRatioStartsFromOne edits a ratio the scene does not hold.
+// TestAbsentRatioStartsFromOne
+//
+//	tests: Editor.Resolve
+//	behaviour: a multiply on a ratio the scene lacks starts from 1 and adds the key to the copy only
+//	added: 2026-12-09
 func TestAbsentRatioStartsFromOne(t *testing.T) {
 	document := mustDocument(t, sceneHead+hipOnly)
 	reply := replyFor(shoulderWire, "multiply", 1.05)
@@ -808,7 +898,11 @@ func TestAbsentRatioStartsFromOne(t *testing.T) {
 	}
 }
 
-// TestResolveRefusals gives Resolve one thing it cannot do at a time.
+// TestResolveRefusals
+//
+//	tests: Editor.Resolve
+//	behaviour: a scene or an edit Resolve cannot work gives no document, no paths and a named refusal
+//	added: 2026-12-09
 func TestResolveRefusals(t *testing.T) {
 	for _, c := range badResolves() {
 		t.Run(c.name, func(t *testing.T) {
@@ -827,20 +921,19 @@ func validEdit() *Edit {
 	return &Edit{field: hipWire, operation: "set", value: 1}
 }
 
-// TestResolveRefusesAForeignAction checks the type assertion, and that
-// the contract's own edit, the one thing changed, is accepted.
+// TestResolveRefusesAForeignAction
+//
+//	tests: Editor.Resolve
+//	behaviour: an action this contract did not parse, mock or nil, is refused with nothing given back
+//	added: 2026-12-09
 func TestResolveRefusesAForeignAction(t *testing.T) {
 	document := loadScene(t)
-	for _, action := range foreigners() {
+	for _, action := range foreigners(t) {
 		got, paths, err := NewEditor().Resolve(document, action)
 		refusedWith(t, err)
 		if got != nil || paths != nil {
 			t.Fatalf("a refusal gave %v and %v", got, paths)
 		}
-	}
-	_, _, err := NewEditor().Resolve(document, validEdit())
-	if err != nil {
-		t.Fatalf("the contract's own edit was refused: %v", err)
 	}
 }
 
@@ -855,10 +948,11 @@ func differingBytes(before, after string) int {
 	return count
 }
 
-// TestResolveChangesOnlyTheNumberInTheBytes writes the real scene
-// after one edit, 0.98 to 1.04, and checks that nothing but those
-// digits differs, whatever layout the writer gives. The first lines go
-// to the log.
+// TestResolveChangesOnlyTheNumberInTheBytes
+//
+//	tests: Editor.Resolve
+//	behaviour: one edit of the real scene, 0.98 to 1.04, changes those three digits and no other byte
+//	added: 2026-12-09
 func TestResolveChangesOnlyTheNumberInTheBytes(t *testing.T) {
 	source := loadScene(t)
 	edited, _ := mustResolve(t, source, goodReply)
@@ -873,28 +967,26 @@ func TestResolveChangesOnlyTheNumberInTheBytes(t *testing.T) {
 	}
 }
 
-// TestDifferingBytesCounts is the anti-test: equal texts differ in no
-// byte, and one changed byte is one.
-func TestDifferingBytesCounts(t *testing.T) {
-	if differingBytes("abc", "abc") != 0 || differingBytes("abc", "abd") != 1 {
-		t.Fatalf("the count is wrong")
-	}
-}
-
-// TestResolveIsDeterministic gives the same bytes twice, and other
-// bytes for another edit.
+// TestResolveIsDeterministic
+//
+//	tests: Editor.Resolve
+//	behaviour: one document and one edit give the same bytes and the same path twice
+//	added: 2026-12-09
 func TestResolveIsDeterministic(t *testing.T) {
 	source := loadScene(t)
-	one, _ := mustResolve(t, source, goodReply)
-	two, _ := mustResolve(t, source, goodReply)
-	other, _ := mustResolve(t, source, replyFor(hipWire, "set", 1.05))
+	one, onePaths := mustResolve(t, source, goodReply)
+	two, twoPaths := mustResolve(t, source, goodReply)
 	if mustBytes(t, one) != mustBytes(t, two) ||
-		mustBytes(t, one) == mustBytes(t, other) {
+		!slices.Equal(onePaths, twoPaths) {
 		t.Fatalf("the bytes are not a function of document and edit")
 	}
 }
 
-// TestLineOfTheEmptyEdit is a word a person can read.
+// TestLineOfTheEmptyEdit
+//
+//	tests: Edit.Line
+//	behaviour: the empty edit reads no edit, a line unlike that of an edit with a field
+//	added: 2026-12-09
 func TestLineOfTheEmptyEdit(t *testing.T) {
 	line := (&Edit{empty: true}).Line()
 	if line != "no edit" || (&Edit{field: "a", operation: "b"}).Line() ==

@@ -159,6 +159,21 @@ func (mr *MockGitMockRecorder) RemoteBranches(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoteBranches", reflect.TypeOf((*MockGit)(nil).RemoteBranches), ctx)
 }
 
+// RemoteList mocks base method.
+func (m *MockGit) RemoteList(ctx context.Context) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoteList", ctx)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoteList indicates an expected call of RemoteList.
+func (mr *MockGitMockRecorder) RemoteList(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoteList", reflect.TypeOf((*MockGit)(nil).RemoteList), ctx)
+}
+
 // Remotes mocks base method.
 func (m *MockGit) Remotes(ctx context.Context) ([]string, error) {
 	m.ctrl.T.Helper()

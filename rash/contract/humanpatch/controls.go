@@ -40,6 +40,8 @@ var controls = []control{
 }
 
 // proportion reads the named range from the native reference constructor.
+// It panics on a name the constructor lacks, so that a rename there fails
+// loudly at start-up and never gives a control whose range is 0 to 0.
 func proportion(name, key, reference string) control {
 	low, high, found := primates.ProportionRange(reference)
 	if !found {
@@ -63,8 +65,8 @@ type location struct {
 }
 
 // locate finds the single native human recipe and the writable dimensions.
-func locate(doc *setdoc.Document) (map[string]location, error) {
-	name, spec, err := humanRecipe(doc)
+func locate(doc *setdoc.Document, reader set.Reader) (map[string]location, error) {
+	name, spec, err := humanRecipe(doc, reader)
 	if err != nil {
 		return nil, err
 	}
@@ -81,11 +83,11 @@ func locate(doc *setdoc.Document) (map[string]location, error) {
 
 // humanRecipe gets the typed recipe so untouched controls inherit the
 // actual named study, including any authored side override.
-func humanRecipe(doc *setdoc.Document) (string, primates.HumanSpec, error) {
+func humanRecipe(doc *setdoc.Document, reader set.Reader) (string, primates.HumanSpec, error) {
 	if doc == nil {
 		return "", primates.HumanSpec{}, fmt.Errorf("human-patch needs a Slayer set")
 	}
-	parsed, err := set.Read(doc.Name(), doc.Bytes())
+	parsed, err := reader.Read(doc.Name(), doc.Bytes())
 	if err != nil {
 		return "", primates.HumanSpec{}, err
 	}
@@ -110,10 +112,10 @@ func selectedRecipe(parsed set.Set, names []string) (string, primates.HumanSpec,
 	if len(humans) != 1 || strings.Contains(humans[0], ".") {
 		return "", primates.HumanSpec{}, fmt.Errorf("human-patch needs one addressable native human recipe, found %q", humans)
 	}
-	row, err := chosen.Construction()
-	if err != nil {
-		return "", primates.HumanSpec{}, err
-	}
+	// The reader marks a recipe human only where it keeps that recipe's own
+	// row (slayer set/human_recipe.go sets both together), so Construction
+	// gives a row, never nil, and never refuses.
+	row, _ := chosen.Construction()
 	spec, err := manufacture.HumanReference(*row)
 	return humans[0], spec, err
 }

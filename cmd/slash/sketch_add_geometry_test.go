@@ -11,6 +11,11 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestCountedGeometryNeedsOneLiteralAddition
+//
+//	tests: countedGeometry
+//	behaviour: only one literal request to add balls or boxes counts as a counted addition
+//	added: 2026-12-09
 func TestCountedGeometryNeedsOneLiteralAddition(t *testing.T) {
 	snapshot, err := readSketchSource(validSketchSource(t), localSketchBytes)
 	if err != nil {
@@ -42,6 +47,11 @@ func TestCountedGeometryNeedsOneLiteralAddition(t *testing.T) {
 	}
 }
 
+// TestCountedGeometryRetriesOcclusionAndPreservesSource
+//
+//	tests: applyCountedGeometry, geometryAddition.checkPlacement
+//	behaviour: an occluding reply is retried with the reason, and the accepted one keeps the source
+//	added: 2026-12-09
 func TestCountedGeometryRetriesOcclusionAndPreservesSource(t *testing.T) {
 	snapshot, err := readSketchSource(validSketchSource(t), localSketchBytes)
 	if err != nil {
@@ -75,6 +85,12 @@ func TestCountedGeometryRetriesOcclusionAndPreservesSource(t *testing.T) {
 	checkCountedResult(t, string(snapshot.Bytes()), text, "spheres", "left", "right")
 }
 
+// TestCountedGeometryRejectsWrongCountAndNonAdditiveReplies
+//
+//	tests: applyCountedGeometry
+//	behaviour: a wrong count, a rename, an overlap or a replacement of the scene is refused
+//	added: 2026-12-09
+//	anti-test of: TestCountedGeometryRetriesOcclusionAndPreservesSource
 func TestCountedGeometryRejectsWrongCountAndNonAdditiveReplies(t *testing.T) {
 	snapshot, err := readSketchSource(validSketchSource(t), localSketchBytes)
 	if err != nil {
@@ -107,6 +123,11 @@ func TestCountedGeometryRejectsWrongCountAndNonAdditiveReplies(t *testing.T) {
 	}
 }
 
+// TestSketchFromAppendsTwoBoxesWithoutReplacingTheSource
+//
+//	tests: workflow.sketch, applyCountedGeometry
+//	behaviour: sketch --from appends two boxes to a new candidate and leaves the source file alone
+//	added: 2026-12-09
 func TestSketchFromAppendsTwoBoxesWithoutReplacingTheSource(t *testing.T) {
 	root := smallCheckout(t)
 	in, err := os.ReadFile(validSketchSource(t))
@@ -118,7 +139,7 @@ func TestSketchFromAppendsTwoBoxesWithoutReplacingTheSource(t *testing.T) {
 	additions := addShapeReply("boxes", map[string]any{
 		"left": testBox(-1.8), "right": testBox(1.8),
 	})
-	prompts := fixtureSketchFollowup(t, root, answerJSON(t, additions, []string{}))
+	prompts := mockedFollowup(t, root, answerJSON(t, additions, []string{}))
 	t.Chdir(root)
 	out, errs, failed := runSketchProvider(t, root, false, []string{"sketch", "--from", "original.yaml", "Add two boxes"})
 	if failed {

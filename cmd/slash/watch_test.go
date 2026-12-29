@@ -32,6 +32,8 @@ func watched(t *testing.T, out *bytes.Buffer, checked bool) *shell {
 		AnyTimes()
 	git.EXPECT().Dates(gomock.Any()).Return(map[string]int64{}, nil).
 		AnyTimes()
+	git.EXPECT().Log(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return([]string{"c1 first commit"}, nil).AnyTimes()
 	root := smallCheckout(t)
 	inside, err := open(root, root, nil, out)
 	if err != nil {
@@ -44,9 +46,11 @@ func watched(t *testing.T, out *bytes.Buffer, checked bool) *shell {
 	return inside
 }
 
-// TestIncomingInAPipe: with its output going to a buffer and not a
-// terminal, incoming prints one line per branch, and the prompt carries
-// the counts.
+// TestIncomingInAPipe
+//
+//	tests: shell.incomingReport
+//	behaviour: in a pipe incoming prints one line per branch and the prompt carries the counts
+//	added: 2026-12-09
 func TestIncomingInAPipe(t *testing.T) {
 	var out bytes.Buffer
 	inside := watched(t, &out, true)
@@ -64,7 +68,12 @@ func TestIncomingInAPipe(t *testing.T) {
 	}
 }
 
-// TestIncomingBeforeTheCheckEnds says so and does not print nothing.
+// TestIncomingBeforeTheCheckEnds
+//
+//	tests: shell.incomingReport
+//	behaviour: before the first check ends incoming says so and the prompt shows no counts
+//	added: 2026-12-09
+//	anti-test of: TestIncomingInAPipe
 func TestIncomingBeforeTheCheckEnds(t *testing.T) {
 	var out bytes.Buffer
 	inside := watched(t, &out, false)
@@ -78,8 +87,11 @@ func TestIncomingBeforeTheCheckEnds(t *testing.T) {
 	}
 }
 
-// TestNoWatchNothingExtra is the anti-test: a shell with no watcher has
-// the plain prompt, and incoming says it is not watching.
+// TestNoWatchNothingExtra
+//
+//	tests: shell.incomingReport
+//	behaviour: a shell with no watcher has the plain prompt and incoming says it is not watching
+//	added: 2026-12-09
 func TestNoWatchNothingExtra(t *testing.T) {
 	root := smallCheckout(t)
 	var out bytes.Buffer

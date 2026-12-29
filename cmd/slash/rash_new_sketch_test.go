@@ -8,6 +8,11 @@ import (
 	"github.com/slayer-engine/slash/rash/edits"
 )
 
+// TestStartingANewSketchKeepsTheOldSetOnFailure
+//
+//	tests: rashLoop.startNewSketch, newSketchSubject
+//	behaviour: a new sketch that fails, or comes while one is pending, leaves the current set as it is
+//	added: 2026-12-09
 func TestStartingANewSketchKeepsTheOldSetOnFailure(t *testing.T) {
 	rig := newRig(t)
 	current := rig.loop.session
@@ -29,6 +34,11 @@ func TestStartingANewSketchKeepsTheOldSetOnFailure(t *testing.T) {
 	}
 }
 
+// TestSketchCanAskForItsSubjectAndListAWholeFamily
+//
+//	tests: rashLoop.startNewSketch
+//	behaviour: new sketch asks for a subject, a family name lists its catalog, and neither starts a scene
+//	added: 2026-12-09
 func TestSketchCanAskForItsSubjectAndListAWholeFamily(t *testing.T) {
 	rig := newRig(t)
 	old := rig.loop.session
@@ -58,6 +68,11 @@ func TestSketchCanAskForItsSubjectAndListAWholeFamily(t *testing.T) {
 	}
 }
 
+// TestBareRashGadgetGoesThroughTheAuthoredRoute
+//
+//	tests: rashSession.handle
+//	behaviour: a gadget route that fails gives its error to the caller and says it
+//	added: 2026-12-09
 func TestBareRashGadgetGoesThroughTheAuthoredRoute(t *testing.T) {
 	chat, _, _, out := opened(t)
 	chat.authorGadget = func(_ context.Context, asked request) (bool, error) {
@@ -70,6 +85,11 @@ func TestBareRashGadgetGoesThroughTheAuthoredRoute(t *testing.T) {
 	wants(t, out.String(), "assembly fixture missing")
 }
 
+// TestOriginalEngineQuestionContinuesAtThePrompt
+//
+//	tests: rashLoop.engineConversation
+//	behaviour: after the engine question the family word starts that design, and help drops the choice
+//	added: 2026-12-09
 func TestOriginalEngineQuestionContinuesAtThePrompt(t *testing.T) {
 	rig := newRig(t)
 	var started []string
@@ -92,6 +112,12 @@ func TestOriginalEngineQuestionContinuesAtThePrompt(t *testing.T) {
 	wants(t, rig.out.String(), "original inline reciprocating engine", "gadget catalog")
 }
 
+// TestEngineChoiceRecognizesDroppedLetterOnlyInContext
+//
+//	tests: rashLoop.engineConversation
+//	behaviour: a misspelt family word is taken as turbine after the question and not before it
+//	added: 2026-12-09
+//	anti-test of: TestOriginalEngineQuestionContinuesAtThePrompt
 func TestEngineChoiceRecognizesDroppedLetterOnlyInContext(t *testing.T) {
 	rig := newRig(t)
 	var launched []string

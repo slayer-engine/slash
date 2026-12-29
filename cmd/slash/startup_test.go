@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+// TestRemoteStartupShowsLocalAndGitHubWithoutCredentials
+//
+//	tests: remoteLines
+//	behaviour: remote lines name local and GitHub destinations and keep credentials and options out
+//	added: 2026-12-09
 func TestRemoteStartupShowsLocalAndGitHubWithoutCredentials(t *testing.T) {
 	const host = "github.com"
 	const path = "janearc/slayer.git"
@@ -36,6 +41,11 @@ func TestRemoteStartupShowsLocalAndGitHubWithoutCredentials(t *testing.T) {
 	}
 }
 
+// TestSlashStartupPrintsCheckoutAndRemotesOnlyAtTheTerminal
+//
+//	tests: shell.startup
+//	behaviour: at a terminal startup names the checkout and remotes, and a script transcript has none
+//	added: 2026-12-09
 func TestSlashStartupPrintsCheckoutAndRemotesOnlyAtTheTerminal(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	root := smallCheckout(t)

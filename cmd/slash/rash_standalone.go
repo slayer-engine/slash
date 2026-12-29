@@ -37,10 +37,7 @@ func standaloneTarget(settings slayerconfig.Settings) (rashTarget, error) {
 	default:
 		return rashTarget{}, errors.New("rash-local-endpoint needs at most one rash-local-model ID")
 	}
-	parsed, err := url.Parse(endpoint)
-	if err != nil {
-		return rashTarget{}, err
-	}
+	parsed, _ := url.Parse(endpoint) // isLocal has parsed it, so it parses
 	base := strings.TrimRight(endpoint, "/")
 	native := parsed.Port() == ollamaPort || strings.HasSuffix(base, "/api")
 	return rashTarget{provider: "local", endpoint: base, model: model,

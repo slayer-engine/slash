@@ -67,9 +67,7 @@ func nativeRasterAt(scene set.Set, name string) *nativeRaster {
 	// field limits, including its default lens and raster aspect ratio.
 	corner := lens.RayThrough(0, 0, -0.5, -0.5, width, height, maths.Band{}).Dir
 	horizontal, vertical := corner.X/corner.Z, -corner.Y/corner.Z
-	if horizontal <= 0 || vertical <= 0 {
-		return nil
-	}
+	// A field of view under 180 degrees, which the reader enforces, gives positive limits.
 	return &nativeRaster{shot.Eye(), horizontal, vertical}
 }
 

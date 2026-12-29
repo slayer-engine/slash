@@ -41,6 +41,11 @@ func readied(t *testing.T, target rashTarget) (rashSession,
 	return chat, ready, model, drawer, out
 }
 
+// TestTheHookCrushDeclaresIsReadFromTheFile
+//
+//	tests: loadCrush
+//	behaviour: the fixture's provider, endpoint, hook command and timeout are read from crush's file
+//	added: 2026-12-09
 func TestTheHookCrushDeclaresIsReadFromTheFile(t *testing.T) {
 	target := bonsaiTarget(t)
 	if target.provider != "bonsai" || target.endpoint != "http://localhost:8080" ||
@@ -50,6 +55,11 @@ func TestTheHookCrushDeclaresIsReadFromTheFile(t *testing.T) {
 	}
 }
 
+// TestAServerThatAnswersRunsNoHook
+//
+//	tests: rashSession.handle
+//	behaviour: a server that answers is asked straight away and its start hook is not run
+//	added: 2026-12-09
 func TestAServerThatAnswersRunsNoHook(t *testing.T) {
 	chat, ready, model, drawer, _ := readied(t, bonsaiTarget(t))
 	ready.EXPECT().Answers(gomock.Any(), "http://localhost:8080").
@@ -63,6 +73,12 @@ func TestAServerThatAnswersRunsNoHook(t *testing.T) {
 	}
 }
 
+// TestAServerThatIsDownGetsTheHookThenTheCall
+//
+//	tests: rashSession.handle
+//	behaviour: a server that is down has its hook run once, with the model, and then is asked
+//	added: 2026-12-09
+//	anti-test of: TestAServerThatAnswersRunsNoHook
 func TestAServerThatIsDownGetsTheHookThenTheCall(t *testing.T) {
 	chat, ready, model, drawer, _ := readied(t, bonsaiTarget(t))
 	gomock.InOrder(
@@ -79,6 +95,11 @@ func TestAServerThatIsDownGetsTheHookThenTheCall(t *testing.T) {
 	}
 }
 
+// TestAHookThatFailsIsSaidAndNothingIsAsked
+//
+//	tests: rashSession.handle
+//	behaviour: a failed hook is said with its reason and the address, and the model is not asked
+//	added: 2026-12-09
 func TestAHookThatFailsIsSaidAndNothingIsAsked(t *testing.T) {
 	chat, ready, _, _, out := readied(t, bonsaiTarget(t))
 	ready.EXPECT().Answers(gomock.Any(), gomock.Any()).Return(false)
@@ -95,6 +116,12 @@ func TestAHookThatFailsIsSaidAndNothingIsAsked(t *testing.T) {
 	}
 }
 
+// TestNoHookAndADownServerNamesTheAddress
+//
+//	tests: rashSession.handle
+//	behaviour: a down server with no hook is said to be down, with its address and the missing hook
+//	added: 2026-12-09
+//	anti-test of: TestAHookThatFailsIsSaidAndNothingIsAsked
 func TestNoHookAndADownServerNamesTheAddress(t *testing.T) {
 	target := rashTarget{provider: "llama", model: "m",
 		endpoint: "http://127.0.0.1:8080"}
@@ -111,6 +138,12 @@ func TestNoHookAndADownServerNamesTheAddress(t *testing.T) {
 	}
 }
 
+// TestOnlyHooksWhoseMatcherAcceptsTheModelAreRun
+//
+//	tests: loadCrush
+//	behaviour: the fixture target holds no hook whose matcher refuses its model
+//	added: 2026-12-09
+//	anti-test of: TestTheHookCrushDeclaresIsReadFromTheFile
 func TestOnlyHooksWhoseMatcherAcceptsTheModelAreRun(t *testing.T) {
 	for _, hook := range bonsaiTarget(t).hooks {
 		if strings.Contains(hook.Command, "never-for-bonsai") ||
@@ -120,6 +153,11 @@ func TestOnlyHooksWhoseMatcherAcceptsTheModelAreRun(t *testing.T) {
 	}
 }
 
+// TestARealHookGetsCrushsPayloadAndEnvironment
+//
+//	tests: localReadier.RunHook, hookPayload, hookEnvironment
+//	behaviour: a hook reads crush's JSON payload on its input and sees the CRUSH variables
+//	added: 2026-12-09
 func TestARealHookGetsCrushsPayloadAndEnvironment(t *testing.T) {
 	directory := t.TempDir()
 	readier := localReadier{directory: directory}
@@ -147,6 +185,12 @@ func TestARealHookGetsCrushsPayloadAndEnvironment(t *testing.T) {
 	}
 }
 
+// TestARealHookThatFailsGivesItsStandardErrorAsTheReason
+//
+//	tests: localReadier.RunHook
+//	behaviour: a hook that fails gives what it wrote to standard error as the reason
+//	added: 2026-12-09
+//	anti-test of: TestARealHookGetsCrushsPayloadAndEnvironment
 func TestARealHookThatFailsGivesItsStandardErrorAsTheReason(t *testing.T) {
 	readier := localReadier{directory: t.TempDir()}
 	err := readier.RunHook(t.Context(), "echo not enough memory >&2; exit 3",
@@ -156,6 +200,11 @@ func TestARealHookThatFailsGivesItsStandardErrorAsTheReason(t *testing.T) {
 	}
 }
 
+// TestAnyHTTPReplyIsAnAnswerAndNoListenerIsNot
+//
+//	tests: localReadier.Answers
+//	behaviour: any HTTP reply, even a 404, is an answer and a closed port is not
+//	added: 2026-12-09
 func TestAnyHTTPReplyIsAnAnswerAndNoListenerIsNot(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) {

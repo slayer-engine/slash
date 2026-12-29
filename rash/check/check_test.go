@@ -9,6 +9,8 @@ import (
 	"github.com/slayer-engine/slash/rash/check"
 	"github.com/slayer-engine/slash/rash/check/mocks"
 	"github.com/slayer-engine/slash/rash/setdoc"
+	"github.com/slayer-engine/slayer/set"
+	setmocks "github.com/slayer-engine/slayer/set/mocks"
 	"go.uber.org/mock/gomock"
 )
 
@@ -69,6 +71,11 @@ const (
         radius: 0.3
         source: eye
 `
+
+	// verdictCount is how many verdicts a report of a checked turn holds:
+	// the five checks and meaning. TargetMismatch adds one and ForWholeSet
+	// drops a passed preserved, so a report holds five, six or seven.
+	verdictCount = 6
 
 	// unknownKey is a line slayer's reader does not know, added to the
 	// small set to make it one the reader refuses.
@@ -167,8 +174,11 @@ func expectStandings(
 	}
 }
 
-// TestStandingString says each of the four standings prints as the
-// declaration says.
+// TestStandingString
+//
+//	tests: Standing.String
+//	behaviour: the four standings print as ok, not verified, not run, failed
+//	added: 2026-12-09
 func TestStandingString(t *testing.T) {
 	cases := map[check.Standing]string{
 		check.Passed:      "ok",
@@ -184,48 +194,32 @@ func TestStandingString(t *testing.T) {
 	}
 }
 
-// TestAntiStandingString says a standing that is one of the four never
-// prints as unknown, and no two print alike.
-func TestAntiStandingString(t *testing.T) {
-	seen := make(map[string]bool)
-	known := []check.Standing{
-		check.Passed, check.NotVerified, check.NotRun, check.Failed,
-	}
-	for _, standing := range known {
-		text := standing.String()
-		if text == "unknown" || seen[text] {
-			t.Errorf("Standing(%d).String() = %q is unknown or repeated",
-				int(standing), text)
-		}
-		seen[text] = true
-	}
-}
-
-// TestStandingStringUnknown says a value that is none of the four, the
-// zero value among them, prints as unknown.
+// TestStandingStringUnknown
+//
+//	tests: Standing.String
+//	behaviour: a value that is no standing, zero and the one after Failed included, prints unknown
+//	added: 2026-12-11
+//	anti-test of: TestStandingString
 func TestStandingStringUnknown(t *testing.T) {
+	// A String that gives the nearest standing's text to a value outside
+	// the four passes the positive, which gives it only the four, and
+	// gives a standing's text to these values.
 	for _, value := range []int{-1, 0, 5, 99} {
 		got := check.Standing(value).String()
 		if got != "unknown" {
 			t.Errorf("Standing(%d).String() = %q, want unknown", value, got)
 		}
 	}
-}
-
-// TestAntiStandingStringUnknown says the value next to the last known
-// standing is unknown and the last known one is not.
-func TestAntiStandingStringUnknown(t *testing.T) {
-	last := check.Failed
-	if got := last.String(); got == "unknown" {
-		t.Errorf("Failed prints as %q", got)
-	}
-	if got := (last + 1).String(); got != "unknown" {
+	if got := (check.Failed + 1).String(); got != "unknown" {
 		t.Errorf("the value after Failed prints as %q, want unknown", got)
 	}
 }
 
-// TestNewRefusalShape says a shape refusal fails shape with the cause's
-// text and runs nothing after it.
+// TestNewRefusalShape
+//
+//	tests: NewShapeRefusal, Report.Applied, Verdict.Detail
+//	behaviour: a shape refusal fails shape with the cause, runs nothing after
+//	added: 2026-12-09
 func TestNewRefusalShape(t *testing.T) {
 	report := mustRefusal(t, check.Shape, errors.New("two actions"))
 	expectStandings(t, report, check.Failed, check.NotRun, check.NotRun,
@@ -238,8 +232,12 @@ func TestNewRefusalShape(t *testing.T) {
 	}
 }
 
-// TestAntiNewRefusalShape says the same cause at the bounds step leaves
-// shape passed and puts the failure on bounds.
+// TestAntiNewRefusalShape
+//
+//	tests: NewBoundsRefusal, Verdict.Detail
+//	behaviour: the same cause at bounds leaves shape passed and fails bounds
+//	added: 2026-12-09
+//	anti-test of: TestNewRefusalShape
 func TestAntiNewRefusalShape(t *testing.T) {
 	report := mustRefusal(t, check.Bounds, errors.New("two actions"))
 	verdicts := report.Verdicts()
@@ -252,8 +250,11 @@ func TestAntiNewRefusalShape(t *testing.T) {
 	}
 }
 
-// TestNewRefusalBounds says a bounds refusal passes shape, fails bounds
-// with the cause's text and runs nothing after it.
+// TestNewRefusalBounds
+//
+//	tests: NewBoundsRefusal, Report.Line
+//	behaviour: a bounds refusal passes shape, fails bounds, runs nothing after
+//	added: 2026-12-09
 func TestNewRefusalBounds(t *testing.T) {
 	cause := errors.New("the range it names")
 	report := mustRefusal(t, check.Bounds, cause)
@@ -264,8 +265,12 @@ func TestNewRefusalBounds(t *testing.T) {
 	}
 }
 
-// TestAntiNewRefusalBounds says the same cause at the shape step fails
-// shape and leaves bounds not run.
+// TestAntiNewRefusalBounds
+//
+//	tests: NewShapeRefusal
+//	behaviour: the same cause at shape fails shape and leaves bounds not run
+//	added: 2026-12-09
+//	anti-test of: TestNewRefusalBounds
 func TestAntiNewRefusalBounds(t *testing.T) {
 	report := mustRefusal(t, check.Shape, errors.New("the range it names"))
 	got := standings(report)
@@ -275,9 +280,11 @@ func TestAntiNewRefusalBounds(t *testing.T) {
 	}
 }
 
-// TestNewRefusalDetailIsKeptAsGiven says each constructor puts the
-// detail it was given, empty or not, on the verdict that failed and on
-// no other.
+// TestNewRefusalDetailIsKeptAsGiven
+//
+//	tests: NewShapeRefusal, NewBoundsRefusal, Verdict.Detail
+//	behaviour: the given detail lands on the failed verdict and on no other
+//	added: 2026-12-09
 func TestNewRefusalDetailIsKeptAsGiven(t *testing.T) {
 	reports := map[string]*check.Report{
 		check.Shape:  check.NewShapeRefusal("a detail"),
@@ -297,8 +304,12 @@ func TestNewRefusalDetailIsKeptAsGiven(t *testing.T) {
 	}
 }
 
-// TestAntiNewRefusalDetailIsKeptAsGiven says a different detail gives a
-// different line: the detail is not a fixed text.
+// TestAntiNewRefusalDetailIsKeptAsGiven
+//
+//	tests: NewShapeRefusal, Report.Line
+//	behaviour: a different detail gives a different line, an empty one too
+//	added: 2026-12-09
+//	anti-test of: TestNewRefusalDetailIsKeptAsGiven
 func TestAntiNewRefusalDetailIsKeptAsGiven(t *testing.T) {
 	first := check.NewShapeRefusal("one").Line()
 	second := check.NewShapeRefusal("two").Line()
@@ -310,8 +321,11 @@ func TestAntiNewRefusalDetailIsKeptAsGiven(t *testing.T) {
 	}
 }
 
-// TestNewDeclined says an empty action passes shape, runs nothing else
-// and is not applied.
+// TestNewDeclined
+//
+//	tests: NewDeclined, Report.Applied
+//	behaviour: an empty action passes shape, runs nothing else, is not applied
+//	added: 2026-12-09
 func TestNewDeclined(t *testing.T) {
 	report := check.NewDeclined()
 	expectStandings(t, report, check.Passed, check.NotRun, check.NotRun,
@@ -326,8 +340,12 @@ func TestNewDeclined(t *testing.T) {
 	}
 }
 
-// TestAntiNewDeclined says a refusal at bounds differs from a declined
-// turn: it has a failed verdict, which a declined turn never has.
+// TestAntiNewDeclined
+//
+//	tests: NewDeclined, NewBoundsRefusal
+//	behaviour: a bounds refusal holds a failed verdict a declined turn lacks
+//	added: 2026-12-09
+//	anti-test of: TestNewDeclined
 func TestAntiNewDeclined(t *testing.T) {
 	refused := mustRefusal(t, check.Bounds, errors.New("out of range"))
 	if !slices.Contains(standings(refused), check.Failed) {
@@ -338,8 +356,11 @@ func TestAntiNewDeclined(t *testing.T) {
 	}
 }
 
-// TestVerdictsOrder says every report built here holds the six names in
-// the fixed order.
+// TestVerdictsOrder
+//
+//	tests: Report.Verdicts, NewDeclined, NewShapeRefusal, NewBoundsRefusal
+//	behaviour: every refusal and declined report holds six names in one order
+//	added: 2026-12-09
 func TestVerdictsOrder(t *testing.T) {
 	reports := []*check.Report{
 		check.NewDeclined(),
@@ -353,19 +374,34 @@ func TestVerdictsOrder(t *testing.T) {
 	}
 }
 
-// TestAntiVerdictsOrder says the order is not the reverse of itself: the
-// names of a report differ from the names read backwards.
-func TestAntiVerdictsOrder(t *testing.T) {
-	got := names(check.NewDeclined())
-	backwards := slices.Clone(got)
-	slices.Reverse(backwards)
-	if slices.Equal(got, backwards) {
-		t.Errorf("names %v read the same backwards", got)
+// TestVerdictsOfAMismatchedAndAWholeSetReportKeepTheOrder
+//
+//	tests: Report.Verdicts, Report.TargetMismatch, Report.ForWholeSet
+//	behaviour: a mismatch adds requested target before meaning, a whole-set report drops preserved
+//	added: 2026-12-11
+//	anti-test of: TestVerdictsOrder
+func TestVerdictsOfAMismatchedAndAWholeSetReportKeepTheOrder(t *testing.T) {
+	// A Verdicts that always gives the six fixed names passes the
+	// positive, whose reports hold them, and gives six names here.
+	report := checkedReport(t, paths("b"))
+	mismatch := []string{check.Shape, check.Bounds, check.Read,
+		check.Assess, check.Preserved, "requested target", check.Meaning}
+	if got := names(report.TargetMismatch("x")); !slices.Equal(got,
+		mismatch) {
+		t.Errorf("mismatch names = %v, want %v", got, mismatch)
+	}
+	whole := []string{check.Shape, check.Bounds, check.Read, check.Assess,
+		check.Meaning}
+	if got := names(report.ForWholeSet()); !slices.Equal(got, whole) {
+		t.Errorf("whole-set names = %v, want %v", got, whole)
 	}
 }
 
-// TestVerdictsAreACopy says changing the slice Verdicts gave does not
-// change the report.
+// TestVerdictsAreACopy
+//
+//	tests: Report.Verdicts
+//	behaviour: changing the slice Verdicts gave leaves the report as it was
+//	added: 2026-12-09
 func TestVerdictsAreACopy(t *testing.T) {
 	report := check.NewDeclined()
 	slices.Reverse(report.Verdicts())
@@ -374,17 +410,39 @@ func TestVerdictsAreACopy(t *testing.T) {
 	}
 }
 
-// TestAntiVerdictsAreACopy says two calls to Verdicts give equal lists
-// when nobody changed either.
-func TestAntiVerdictsAreACopy(t *testing.T) {
-	report := check.NewDeclined()
-	if !slices.Equal(report.Verdicts(), report.Verdicts()) {
-		t.Error("two calls to Verdicts differ")
+// TestVerdictsCopyHoldsEveryStandingAndDetail
+//
+//	tests: Report.Verdicts, Verdict.Standing, Verdict.Detail
+//	behaviour: the copy Verdicts gives has each verdict's standing and detail, and two copies agree
+//	added: 2026-12-11
+//	anti-test of: TestVerdictsAreACopy
+func TestVerdictsCopyHoldsEveryStandingAndDetail(t *testing.T) {
+	// A Verdicts that gives a copy of the names with the standings and
+	// details dropped passes the positive, which reads only names, and
+	// gives zero standings here.
+	report := check.NewShapeRefusal("two actions")
+	first := report.Verdicts()
+	if len(first) != verdictCount {
+		t.Fatalf("Verdicts holds %d verdicts, want %d",
+			len(first), verdictCount)
+	}
+	expectStandings(t, report, check.Failed, check.NotRun, check.NotRun,
+		check.NotRun, check.NotRun, check.NotVerified)
+	if first[0].Detail() != "two actions" {
+		t.Errorf("detail %q, want the refusal's", first[0].Detail())
+	}
+	first[0] = first[1]
+	if !slices.Equal(report.Verdicts(), check.NewShapeRefusal("two actions").
+		Verdicts()) {
+		t.Error("a change to one copy reached the next")
 	}
 }
 
-// TestLine says a failed verdict carries its detail in square brackets
-// and no other verdict does.
+// TestLine
+//
+//	tests: Report.Line
+//	behaviour: a failed verdict carries its detail in brackets, no other does
+//	added: 2026-12-09
 func TestLine(t *testing.T) {
 	declined := "shape ok, bounds not run, read not run, assess not run, " +
 		"preserved not run, meaning not verified"
@@ -399,15 +457,30 @@ func TestLine(t *testing.T) {
 	}
 }
 
-// TestAntiLine says a report with no failed verdict has no brackets.
-func TestAntiLine(t *testing.T) {
-	line := check.NewDeclined().Line()
-	if strings.ContainsAny(line, "[]") {
-		t.Errorf("Line() = %q holds brackets and nothing failed", line)
-	}
+// TestLineBracketsEachFailedVerdictWithItsOwnDetail
+//
+//	tests: Report.Line
+//	behaviour: two failed verdicts each carry their own detail, and the verdicts between do not
+//	added: 2026-12-11
+//	anti-test of: TestLine
+func TestLineBracketsEachFailedVerdictWithItsOwnDetail(t *testing.T) {
+	// A Line that brackets the detail of the first failed verdict only
+	// passes the positive, which holds one failure, and leaves preserved
+	// bare here.
+	rigged := newRig(t)
+	before, after := turn(t)
+	expectRead(t, rigged.reader, after, errors.New("slayer will not read"), 1)
+	report := mustCheck(t, rigged, before, after, paths("a"))
+	expectLine(t, report, "shape ok, bounds ok, "+
+		"read failed [slayer will not read], assess not run, "+
+		"preserved failed [b], meaning not verified")
 }
 
-// TestNewChecker says a checker is made from a reader and an assessor.
+// TestNewChecker
+//
+//	tests: NewChecker
+//	behaviour: a reader and an assessor make a checker with no error
+//	added: 2026-12-09
 func TestNewChecker(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	checker, err := check.NewChecker(
@@ -423,8 +496,12 @@ type parts struct {
 	assessor check.Assessor
 }
 
-// TestAntiNewChecker says a nil reader, a nil assessor and both nil are
-// each refused with no checker.
+// TestAntiNewChecker
+//
+//	tests: NewChecker
+//	behaviour: a nil reader, a nil assessor or both are refused, no checker
+//	added: 2026-12-09
+//	anti-test of: TestNewChecker
 func TestAntiNewChecker(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	reader := mocks.NewMockReader(ctrl)
@@ -446,8 +523,11 @@ func TestAntiNewChecker(t *testing.T) {
 	}
 }
 
-// TestNewSetReaderAccepts says slayer's own reader accepts a small real
-// set and the checker's reader says so with no error.
+// TestNewSetReaderAccepts
+//
+//	tests: NewSetReader
+//	behaviour: the set reader accepts a small real set with no error
+//	added: 2026-12-09
 func TestNewSetReaderAccepts(t *testing.T) {
 	err := check.NewSetReader().Read("clay-ball.yaml", bytesOf(smallSet))
 	if err != nil {
@@ -455,8 +535,12 @@ func TestNewSetReaderAccepts(t *testing.T) {
 	}
 }
 
-// TestAntiNewSetReaderAccepts says one added line the reader does not
-// know makes the same set refused.
+// TestAntiNewSetReaderAccepts
+//
+//	tests: NewSetReader
+//	behaviour: one added unknown key makes the same set refused
+//	added: 2026-12-09
+//	anti-test of: TestNewSetReaderAccepts
 func TestAntiNewSetReaderAccepts(t *testing.T) {
 	source := smallSet + unknownKey
 	err := check.NewSetReader().Read("clay-ball.yaml", bytesOf(source))
@@ -465,8 +549,11 @@ func TestAntiNewSetReaderAccepts(t *testing.T) {
 	}
 }
 
-// TestNewSetReaderRefuses says the small set with one line broken, so
-// that it is not YAML at all, is refused.
+// TestNewSetReaderRefuses
+//
+//	tests: NewSetReader
+//	behaviour: the small set with one line broken, not YAML, is refused
+//	added: 2026-12-09
 func TestNewSetReaderRefuses(t *testing.T) {
 	source := strings.Replace(smallSet, "rays: 2", "rays: [2", 1)
 	err := check.NewSetReader().Read("bad.yaml", bytesOf(source))
@@ -475,12 +562,49 @@ func TestNewSetReaderRefuses(t *testing.T) {
 	}
 }
 
-// TestAntiNewSetReaderRefuses says the same line with another number in
-// it is read.
+// TestAntiNewSetReaderRefuses
+//
+//	tests: NewSetReader
+//	behaviour: the same line with another number in it is read
+//	added: 2026-12-09
+//	anti-test of: TestNewSetReaderRefuses
 func TestAntiNewSetReaderRefuses(t *testing.T) {
 	source := strings.Replace(smallSet, "rays: 2", "rays: 3", 1)
 	err := check.NewSetReader().Read("other.yaml", bytesOf(source))
 	if err != nil {
 		t.Errorf("Read of the set with three rays: %v", err)
+	}
+}
+
+// TestNewSetReaderOverAcceptsWhatItsReaderReads
+//
+//	tests: NewSetReaderOver
+//	behaviour: a set the given reader reads is accepted, and the reader is asked with the name and bytes
+//	added: 2026-12-11
+func TestNewSetReaderOverAcceptsWhatItsReaderReads(t *testing.T) {
+	reads := setmocks.NewMockReader(gomock.NewController(t))
+	reads.EXPECT().Read("any.yaml", bytesOf("a: 1\n")).
+		Return(set.Set{}, nil)
+	if err := check.NewSetReaderOver(reads).Read("any.yaml",
+		bytesOf("a: 1\n")); err != nil {
+		t.Errorf("Read of a set its reader reads: %v", err)
+	}
+}
+
+// TestNewSetReaderOverRefusesWhatItsReaderRefuses
+//
+//	tests: NewSetReaderOver
+//	behaviour: the refusal of the given reader is the refusal of the set reader, unchanged
+//	added: 2026-12-11
+//	anti-test of: TestNewSetReaderOverAcceptsWhatItsReaderReads
+func TestNewSetReaderOverRefusesWhatItsReaderRefuses(t *testing.T) {
+	// A set reader that drops the reader's refusal passes the positive,
+	// where there is none, and gives no error here.
+	cause := errors.New("slayer will not read this")
+	reads := setmocks.NewMockReader(gomock.NewController(t))
+	reads.EXPECT().Read(gomock.Any(), gomock.Any()).Return(set.Set{}, cause)
+	err := check.NewSetReaderOver(reads).Read("any.yaml", bytesOf("a: 1\n"))
+	if !errors.Is(err, cause) {
+		t.Errorf("Read = %v, want the reader's refusal", err)
 	}
 }

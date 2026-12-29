@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/slayer-engine/slash/rash/check"
+	checkmocks "github.com/slayer-engine/slash/rash/check/mocks"
 	"github.com/slayer-engine/slash/rash/contract"
 	contractmocks "github.com/slayer-engine/slash/rash/contract/mocks"
 	"github.com/slayer-engine/slash/rash/edits"
@@ -103,14 +104,15 @@ func stamp(tick int) string {
 	return readingAt(tick).UTC().Format(time.RFC3339)
 }
 
-// agreeable is a reader and an assessor that pass every scene.
-type agreeable struct{}
-
-// Read passes every scene.
-func (agreeable) Read(string, []byte) error { return nil }
-
-// Assess passes every scene.
-func (agreeable) Assess(*setdoc.Document) error { return nil }
+// agreeableChecker is the real checker over a generated reader and a
+// generated assessor that pass every scene, any number of times.
+func agreeableChecker(ctrl *gomock.Controller) (*check.Checker, error) {
+	reader := checkmocks.NewMockReader(ctrl)
+	reader.EXPECT().Read(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	assessor := checkmocks.NewMockAssessor(ctrl)
+	assessor.EXPECT().Assess(gomock.Any()).Return(nil).AnyTimes()
+	return check.NewChecker(reader, assessor)
+}
 
 // fixture is the mocks a session runs on, and the record lines the
 // mocked store was asked to append.
@@ -329,7 +331,7 @@ func replyOf(t *testing.T, text string) *model.Reply {
 func reportFor(t *testing.T, before, after *setdoc.Document,
 	allowed []string) *check.Report {
 	t.Helper()
-	checker, err := check.NewChecker(agreeable{}, agreeable{})
+	checker, err := agreeableChecker(gomock.NewController(t))
 	if err != nil {
 		t.Fatalf("NewChecker: %v", err)
 	}

@@ -63,6 +63,11 @@ func voxelTestSource(t *testing.T) (string, string, []byte) {
 	return full, asset, raw
 }
 
+// TestRashVoxelReadoutUsesRealGridAndMapAxes
+//
+//	tests: rashLoop.voxelCommand, rashLoop.describeVoxels, voxelWorld
+//	behaviour: the voxel readout names the real grid with its dimensions on the map axes
+//	added: 2026-12-09
 func TestRashVoxelReadoutUsesRealGridAndMapAxes(t *testing.T) {
 	full, _, _ := voxelTestSource(t)
 	doc, err := setdoc.NewDocument(full, []byte(voxelSceneTest))
@@ -74,6 +79,11 @@ func TestRashVoxelReadoutUsesRealGridAndMapAxes(t *testing.T) {
 	wants(t, rig.out.String(), "Rock", "3 east × 2 north × 1 up", "0.5 m per cube", "clay", "assets/rock.vox", "0° clockwise")
 }
 
+// TestRashVoxelTurnPreservesSourceAndUndo
+//
+//	tests: rashLoop.voxelCommand, rashLoop.changeVoxel
+//	behaviour: a turn request changes one authored number, keeps the rest of the source, and undoes
+//	added: 2026-12-09
 func TestRashVoxelTurnPreservesSourceAndUndo(t *testing.T) {
 	noSettings(t)
 	original, asset, rawVox := voxelTestSource(t)
@@ -102,7 +112,15 @@ func TestRashVoxelTurnPreservesSourceAndUndo(t *testing.T) {
 	}
 }
 
+// TestRashVoxelRefusesConditionalAndWrongGrid
+//
+//	tests: rashLoop.voxelCommand, rashLoop.changeVoxel
+//	behaviour: a conditional quantity and a grid that is not there are refused with a reason
+//	added: 2026-12-09
+//	anti-test of: TestRashVoxelTurnPreservesSourceAndUndo
 func TestRashVoxelRefusesConditionalAndWrongGrid(t *testing.T) {
+	// A broken implementation that edits whatever grid is named passes
+	// the turn test and edits a missing or conditional grid here.
 	noSettings(t)
 	original, _, _ := voxelTestSource(t)
 	inputs, err := readInputs(filepath.Dir(original), &loopOptions{scene: original}, plainSettings, realTools)
@@ -119,6 +137,11 @@ func TestRashVoxelRefusesConditionalAndWrongGrid(t *testing.T) {
 	}
 }
 
+// TestRashVoxelRenderInputsIncludeExactAsset
+//
+//	tests: renderSource.renderInputs
+//	behaviour: the queued render inputs include the exact voxel asset the set names
+//	added: 2026-12-09
 func TestRashVoxelRenderInputsIncludeExactAsset(t *testing.T) {
 	full, asset, _ := voxelTestSource(t)
 	for _, name := range []string{"direct", "frozen"} {
@@ -140,7 +163,15 @@ func TestRashVoxelRenderInputsIncludeExactAsset(t *testing.T) {
 	}
 }
 
+// TestVoxelRenderKeyPinsBytesReadByTheDecoder
+//
+//	tests: renderSource.renderInputs
+//	behaviour: the render key pins the bytes the decoder read, so a changed asset changes the key
+//	added: 2026-12-09
+//	anti-test of: TestRashVoxelRenderInputsIncludeExactAsset
 func TestVoxelRenderKeyPinsBytesReadByTheDecoder(t *testing.T) {
+	// A broken implementation that lists the asset path without its
+	// bytes passes the inputs test and keeps one key here.
 	full, asset, _ := voxelTestSource(t)
 	read := func() job.Job {
 		t.Helper()
@@ -167,6 +198,11 @@ func TestVoxelRenderKeyPinsBytesReadByTheDecoder(t *testing.T) {
 	}
 }
 
+// TestRashVoxelResizePreservesTheGridAndCanRedo
+//
+//	tests: rashLoop.voxelCommand, rashLoop.changeVoxel
+//	behaviour: a resize changes one number, keeps the grid bytes, and redoes after an undo
+//	added: 2026-12-09
 func TestRashVoxelResizePreservesTheGridAndCanRedo(t *testing.T) {
 	noSettings(t)
 	original, asset, rawVox := voxelTestSource(t)
@@ -194,7 +230,15 @@ func TestRashVoxelResizePreservesTheGridAndCanRedo(t *testing.T) {
 	}
 }
 
+// TestRashVoxelResizeRefusesNonphysicalBounds
+//
+//	tests: rashLoop.voxelCommand
+//	behaviour: a cube size or heading outside the physical bounds is refused with a plain message
+//	added: 2026-12-09
+//	anti-test of: TestRashVoxelResizePreservesTheGridAndCanRedo
 func TestRashVoxelResizeRefusesNonphysicalBounds(t *testing.T) {
+	// A broken implementation that applies any number passes the
+	// resize test, whose size is sound, and applies these here.
 	noSettings(t)
 	original, _, _ := voxelTestSource(t)
 	inputs, err := readInputs(filepath.Dir(original), &loopOptions{scene: original}, plainSettings, realTools)

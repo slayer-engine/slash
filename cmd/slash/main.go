@@ -185,9 +185,6 @@ func toolFor(work workflow) *pzm.Tool {
 				if len(call.Args()) != 0 {
 					return fmt.Errorf("the native lease takes no arguments")
 				}
-				if call.DryRun() {
-					return nil
-				}
 				return holdNativeLease(call.In(), call.Out())
 			})
 	}

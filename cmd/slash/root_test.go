@@ -19,7 +19,11 @@ func put(t *testing.T, root, relative, text string) {
 	}
 }
 
-// TestFindRootWalksUp finds slayer's go.mod from a folder below it.
+// TestFindRootWalksUp
+//
+//	tests: findRoot
+//	behaviour: findRoot finds slayer's go.mod from a folder below it
+//	added: 2026-12-09
 func TestFindRootWalksUp(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "go.mod", "module "+moduleName+"\n\ngo 1.27\n")
@@ -30,8 +34,11 @@ func TestFindRootWalksUp(t *testing.T) {
 	}
 }
 
-// TestFindRootSkipsNestedModule: a go.mod of another module below the
-// root is not the root; the walk goes on to slayer's.
+// TestFindRootSkipsNestedModule
+//
+//	tests: findRoot
+//	behaviour: a go.mod of another module below the root is not the root and the walk goes on
+//	added: 2026-12-09
 func TestFindRootSkipsNestedModule(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "go.mod", "module "+moduleName+"\n")
@@ -42,7 +49,12 @@ func TestFindRootSkipsNestedModule(t *testing.T) {
 	}
 }
 
-// TestFindRootRefusesOtherModule: a tree of another module has no root.
+// TestFindRootRefusesOtherModule
+//
+//	tests: findRoot
+//	behaviour: a tree of another module has no root and findRoot says errNoRoot
+//	added: 2026-12-09
+//	anti-test of: TestFindRootWalksUp
 func TestFindRootRefusesOtherModule(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "go.mod", "module example.com/other\n")
@@ -51,7 +63,11 @@ func TestFindRootRefusesOtherModule(t *testing.T) {
 	}
 }
 
-// TestBranch reads a branch, a detached HEAD and a missing one.
+// TestBranch
+//
+//	tests: branch
+//	behaviour: branch reads a branch name, shortens a detached head and names a missing head unknown
+//	added: 2026-12-09
 func TestBranch(t *testing.T) {
 	hash := "0123456789abcdef0123456789abcdef01234567"
 	for text, want := range map[string]string{
@@ -69,8 +85,11 @@ func TestBranch(t *testing.T) {
 	}
 }
 
-// TestWithin: the root and below it are inside; above it, beside it and
-// a sibling that shares its name as a prefix are not.
+// TestWithin
+//
+//	tests: within
+//	behaviour: the root and below it are inside by name, and above, beside and a prefix sibling are not
+//	added: 2026-12-09
 func TestWithin(t *testing.T) {
 	root := filepath.Join(string(filepath.Separator), "work", "slayer")
 	for path, want := range map[string]bool{
@@ -87,10 +106,11 @@ func TestWithin(t *testing.T) {
 	}
 }
 
-// TestLocateCheckoutReadsTheSettingsFileAndTheEnvironmentWins: the file's
-// checkout is used when the environment names none, and the environment
-// beats it. The anti-test is that a file naming no checkout changes
-// nothing.
+// TestLocateCheckoutReadsTheSettingsFileAndTheEnvironmentWins
+//
+//	tests: locateCheckout
+//	behaviour: the settings file's checkout is used when the environment names none, and the environment wins
+//	added: 2026-12-09
 func TestLocateCheckoutReadsTheSettingsFileAndTheEnvironmentWins(t *testing.T) {
 	t.Setenv(checkoutEnvironment, "")
 	filed := smallCheckout(t)
@@ -111,6 +131,11 @@ func TestLocateCheckoutReadsTheSettingsFileAndTheEnvironmentWins(t *testing.T) {
 	}
 }
 
+// TestLocateCheckoutUsesTheExecutableAndAllowsAnOverride
+//
+//	tests: locateCheckout
+//	behaviour: a binary inside a checkout locates it, an explicit checkout overrides, a bad one is refused
+//	added: 2026-12-09
 func TestLocateCheckoutUsesTheExecutableAndAllowsAnOverride(t *testing.T) {
 	t.Setenv(checkoutEnvironment, "")
 	settingsText(t, "team Night_Owls\n")

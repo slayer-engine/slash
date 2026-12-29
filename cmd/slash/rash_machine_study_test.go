@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +14,28 @@ import (
 	"mvdan.cc/sh/v3/interp"
 )
 
+// TestAnOperandThatDoesNotFitTheNamedMachineIsIgnored
+//
+//	tests: planMachineStudy
+//	behaviour: sides on a Wankel and rotors on a Deltic give no plan and no refusal
+//	added: 2026-12-11
+//	anti-test of: TestMachineStudyPlansExplicitCountsAcrossPhrasing
+func TestAnOperandThatDoesNotFitTheNamedMachineIsIgnored(t *testing.T) {
+	// A planner that took any count next to any unit passes the planning
+	// test and fails here.
+	for _, words := range []string{"a Wankel with five sides", "a Napier Deltic with five rotors"} {
+		plan, spec, err := planMachineStudy(words)
+		if plan != (machineStudyPlan{}) || spec != nil || err != nil {
+			t.Errorf("%q gave %+v, %v, %v", words, plan, spec, err)
+		}
+	}
+}
+
+// TestMachineStudyPlansExplicitCountsAcrossPhrasing
+//
+//	tests: planMachineStudy, requestedMachineStudy
+//	behaviour: rotor and side counts, in digits or words, give the Wankel or Deltic plan with that count
+//	added: 2026-12-11
 func TestMachineStudyPlansExplicitCountsAcrossPhrasing(t *testing.T) {
 	for _, test := range []struct {
 		request, family, unit string
@@ -35,6 +58,32 @@ func TestMachineStudyPlansExplicitCountsAcrossPhrasing(t *testing.T) {
 	}
 }
 
+// TestTheLimitsOfEachMachineStudyCountAreAccepted
+//
+//	tests: planMachineStudy
+//	behaviour: one and thirty six rotors, and three and twelve sides, are planned as asked
+//	added: 2026-12-11
+//	anti-test of: TestMachineStudyRefusesAmbiguousAndUnsupportedLiteralCounts
+func TestTheLimitsOfEachMachineStudyCountAreAccepted(t *testing.T) {
+	// A planner that refused every count passes the refusal test and fails here.
+	for _, trial := range []struct {
+		words string
+		count int
+	}{
+		{"a 1 rotor Wankel", 1}, {"a 36 rotor Wankel", 36}, {"a 3-sided Napier Deltic", 3}, {"a 12-sided Napier Deltic", 12},
+	} {
+		plan, spec, err := planMachineStudy(trial.words)
+		if err != nil || spec == nil || plan.Count != trial.count {
+			t.Errorf("%q gave %+v, %v", trial.words, plan, err)
+		}
+	}
+}
+
+// TestMachineStudyRefusesAmbiguousAndUnsupportedLiteralCounts
+//
+//	tests: planMachineStudy
+//	behaviour: counts out of range, fractional, doubled or mixed across machines are refused by name
+//	added: 2026-12-11
 func TestMachineStudyRefusesAmbiguousAndUnsupportedLiteralCounts(t *testing.T) {
 	for _, test := range []struct{ request, message string }{
 		{"a Wankel with 37 rotors", "1 to 36"},
@@ -59,6 +108,27 @@ func TestMachineStudyRefusesAmbiguousAndUnsupportedLiteralCounts(t *testing.T) {
 	}
 }
 
+// TestAnExplicitCountedMachineIsTheMachineStudysToTake
+//
+//	tests: requestedMachineStudy
+//	behaviour: a sixteen rotor Wankel and a seven sided Deltic are taken by the machine study
+//	added: 2026-12-11
+//	anti-test of: TestMachineStudyLeavesCatalogAndOtherSubjectsOnTheirRoutes
+func TestAnExplicitCountedMachineIsTheMachineStudysToTake(t *testing.T) {
+	// A check that left every request to the catalogue passes the routes test
+	// and fails here.
+	for _, words := range []string{"a sixteen rotor Wankel", "a seven sided Napier Deltic"} {
+		if !requestedMachineStudy(words) {
+			t.Errorf("did not take %q", words)
+		}
+	}
+}
+
+// TestMachineStudyLeavesCatalogAndOtherSubjectsOnTheirRoutes
+//
+//	tests: requestedMachineStudy
+//	behaviour: catalogue exhibits, questions, negations, motors and rockets are not taken
+//	added: 2026-12-11
 func TestMachineStudyLeavesCatalogAndOtherSubjectsOnTheirRoutes(t *testing.T) {
 	for _, request := range []string{
 		"show me a three rotor rotary engine", "open the Mazda 13B",
@@ -73,6 +143,75 @@ func TestMachineStudyLeavesCatalogAndOtherSubjectsOnTheirRoutes(t *testing.T) {
 	}
 }
 
+// TestAMachineStudyThatCannotBeBuiltEncodedOrWrittenIsGivenBack
+//
+//	tests: shell.sketchMachineStudy, saveMachineStudy
+//	behaviour: a remote provider is left alone, and broken settings, a build, encodings and output refuse
+//	added: 2026-12-11
+//	anti-test of: TestMachineStudyStagesBothNativePacketsWithoutModel
+func TestAMachineStudyThatCannotBeBuiltEncodedOrWrittenIsGivenBack(t *testing.T) {
+	// A study that went on past any of these passes the staging test and
+	// fails here.
+	const words = "a 5 rotor Wankel"
+	inside := &shell{root: t.TempDir()}
+	if found, err := inside.sketchMachineStudy(t.Context(), interp.HandlerContext{}, rashAnthropic, request{words: words}); found || err != nil {
+		t.Fatalf("a remote provider was taken: %v, %v", found, err)
+	}
+	noSettings(t)
+	t.Setenv(renderHomeVariable, t.TempDir())
+	broken := filepath.Join(t.TempDir(), "settings")
+	if err := os.WriteFile(broken, []byte("incoming-days 0\n"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SLAYER_CONFIG", broken)
+	if found, err := inside.sketchMachineStudy(t.Context(), interp.HandlerContext{}, rashLocal, request{words: words}); !found || err == nil {
+		t.Errorf("broken settings gave %v, %v", found, err)
+	}
+	noSettings(t)
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, fileMode); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(renderHomeVariable, filepath.Join(file, "renders"))
+	if found, err := inside.sketchMachineStudy(t.Context(), interp.HandlerContext{}, rashLocal, request{words: words}); !found || err == nil {
+		t.Errorf("a renders folder under a file gave %v, %v", found, err)
+	}
+	t.Setenv(renderHomeVariable, t.TempDir())
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.Close()
+	defer writer.Close()
+	var messages bytes.Buffer
+	here := interp.HandlerContext{Stdout: writer, Stderr: &messages}
+	if found, err := inside.sketchMachineStudy(t.Context(), here, rashLocal, request{words: words}); !found || err == nil {
+		t.Errorf("a closed output gave %v, %v", found, err)
+	}
+	plan, spec, err := planMachineStudy(words)
+	if err != nil || spec == nil {
+		t.Fatalf("got %v", err)
+	}
+	broken3 := *spec
+	broken3.build = func(int) ([]byte, []byte, error) { return nil, nil, errors.New("no build") }
+	if _, err := saveMachineStudy(t.TempDir(), words, plan, broken3); err == nil || !strings.Contains(err.Error(), "no build") {
+		t.Errorf("a failed build gave %v", err)
+	}
+	for nth := 1; nth <= 2; nth++ {
+		t.Run(fmt.Sprintf("encoding %d", nth), func(t *testing.T) {
+			refusingDisk(t, "MarshalIndent", nth)
+			if _, err := saveMachineStudy(t.TempDir(), words, plan, *spec); !errors.Is(err, errReceiptDiskRefused) {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
+// TestMachineStudyStagesBothNativePacketsWithoutModel
+//
+//	tests: shell.sketchMachineStudy, saveMachineStudy
+//	behaviour: a rotor count and a side count each stage a hashed packet with no model call
+//	added: 2026-12-11
 func TestMachineStudyStagesBothNativePacketsWithoutModel(t *testing.T) {
 	root := smallCheckout(t)
 	prompts := fixtureSketchFollowup(t, root, "")

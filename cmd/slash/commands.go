@@ -198,7 +198,11 @@ func (inside *shell) whichModel(here interp.HandlerContext,
 	if len(args) != 1 {
 		return fail(here, "usage: which-model TERM")
 	}
-	found, err := models(inside.root, args[0], manufacture.KindNames())
+	dir, err := inside.manufactory.where()
+	if err != nil {
+		return fail(here, err.Error())
+	}
+	found, err := models(dir, args[0], manufacture.KindNames())
 	if err != nil {
 		return fail(here, err.Error())
 	}

@@ -8,6 +8,11 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestLocalWorldDraftKeepsNativeSceneAndFilmOverrides
+//
+//	tests: compileWorldDraft, localWorldDraft.sceneEnvelope
+//	behaviour: a draft keeps its native stars and film overrides, and a duplicate world is refused
+//	added: 2026-12-09
 func TestLocalWorldDraftKeepsNativeSceneAndFilmOverrides(t *testing.T) {
 	base := `{"name":"study","unit":1,"eye":[1,-6,2],"aim":[0,0,0],"wide":40,"exposure":1,"set":{"things":{}},"world":{"sky":{"stars":{"seed":29,"share":0.01,"size":0.3,"bright":0.6},"source":"eye"}},"scene_fields":{"film":{"width":300,"height":500,"rays":4}},"cannot_express":[]}`
 	body, err := compileWorldDraft(base)
@@ -30,6 +35,11 @@ func TestLocalWorldDraftKeepsNativeSceneAndFilmOverrides(t *testing.T) {
 	}
 }
 
+// TestPlanetaryArrangementRepairsTheMissingVisibleStar
+//
+//	tests: rashSession.arrangeBodies, bodyArrangementScene
+//	behaviour: a planet with no star is sent back once and the repaired scene carries the star
+//	added: 2026-12-09
 func TestPlanetaryArrangementRepairsTheMissingVisibleStar(t *testing.T) {
 	brief := "show a blue gas giant orbiting a star"
 	chat, model, _, _ := opened(t)
@@ -43,7 +53,15 @@ func TestPlanetaryArrangementRepairsTheMissingVisibleStar(t *testing.T) {
 	}
 }
 
+// TestBodyArrangementCanComposeOtherNativeSubjects
+//
+//	tests: bodyArrangementScene
+//	behaviour: other native bodies compose with no star required, and an unlisted body is refused
+//	added: 2026-12-09
+//	anti-test of: TestPlanetaryArrangementRepairsTheMissingVisibleStar
 func TestBodyArrangementCanComposeOtherNativeSubjects(t *testing.T) {
+	// A broken implementation that demands a star of every scene passes
+	// the planetary test and refuses these bodies here.
 	raw := `{"name":"A distant encounter","bodies":[{"template":"mars","middle":[0,1,1],"radius":2},{"template":"charon","middle":[-4,0,1],"radius":0.7}],"wide":45,"stars":false,"cannot_express":[]}`
 	answer, err := bodyArrangementScene(raw)
 	if err != nil {

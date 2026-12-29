@@ -15,7 +15,7 @@ const rendererPinStore = ".slash-renderers"
 // pinQueuedRenderer preserves the renderer Azazel will fingerprint and run.
 // The open source follows the old inode if a build replaces the live binary.
 func pinQueuedRenderer(queue, source string) (string, error) {
-	live, err := os.Open(source)
+	live, err := files.Open(source)
 	if err != nil {
 		return "", err
 	}
@@ -43,7 +43,7 @@ func pinQueuedRenderer(queue, source string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root, err := os.OpenRoot(queue)
+	root, err := files.OpenRoot(queue)
 	if err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ func pinQueuedRenderer(queue, source string) (string, error) {
 }
 
 // ensureRendererPinDirectory creates the renderer pin directory or validates the existing one.
-func ensureRendererPinDirectory(root *os.Root, name string) error {
+func ensureRendererPinDirectory(root openedRoot, name string) error {
 	if err := root.Mkdir(name, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
 		return err
 	}
@@ -92,7 +92,7 @@ func ensureRendererPinDirectory(root *os.Root, name string) error {
 }
 
 // checkRendererPin verifies the pinned executable against the expected digest.
-func checkRendererPin(pins *os.Root, want string) error {
+func checkRendererPin(pins openedRoot, want string) error {
 	info, err := pins.Lstat(slayerCommand)
 	if err != nil {
 		return err
@@ -116,7 +116,7 @@ func checkRendererPin(pins *os.Root, want string) error {
 }
 
 // publishRendererPin copies the live binary under a temporary name and publishes the verified pin.
-func publishRendererPin(pins *os.Root, live io.Reader, want string) error {
+func publishRendererPin(pins openedRoot, live io.Reader, want string) error {
 	name := ".pending-" + rand.Text()
 	pin, err := pins.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {

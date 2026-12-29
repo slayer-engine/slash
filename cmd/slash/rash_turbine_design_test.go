@@ -5,6 +5,11 @@ import (
 	"testing"
 )
 
+// TestOriginalTurbineKeepsTheArtistsStageCountAndFinish
+//
+//	tests: wantsTurbineDesign, readTurbineChoice
+//	behaviour: an original turbine request keeps its stage count and finish and leaves existing machines
+//	added: 2026-12-09
 func TestOriginalTurbineKeepsTheArtistsStageCountAndFinish(t *testing.T) {
 	brief := "design a new two-stage turbine with copper blades"
 	if !wantsTurbineDesign(brief) || wantsTurbineDesign("open the existing LM2500 turbine") ||

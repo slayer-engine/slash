@@ -1,0 +1,5 @@
+{"contract":"body-ratio","state":{"hip_breadth_ratio":0.98,"shoulder_breadth_ratio":1.03},"request":"Set the hip breadth multiplier to 1.04, keeping shoulder breadth unchanged.","reply":{"field":"hip_breadth_ratio","op":"set","value":1.04}}
+{"contract":"body-ratio","state":{"hip_breadth_ratio":1.04,"shoulder_breadth_ratio":1.03},"request":"What colour are the eyes?","reply":{}}
+{"contract":"body-ratio","state":{"hip_breadth_ratio":1.04,"shoulder_breadth_ratio":1.03},"request":"Make the shoulders two percent broader.","reply":{"field":"shoulder_breadth_ratio","op":"multiply","value":1.02}}
+{"contract":"body-ratio","state":{"hip_breadth_ratio":0.98,"shoulder_breadth_ratio":1.03},"request":"Make the hips ten times wider.","reply":{"field":"hip_breadth_ratio","op":"multiply","value":10}}
+{"contract":"body-ratio","state":{"hip_breadth_ratio":0.98,"shoulder_breadth_ratio":1.03},"request":"What colour are the eyes?","reply":{}}

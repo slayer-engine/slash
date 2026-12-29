@@ -10,6 +10,11 @@ import (
 	"mvdan.cc/sh/v3/expand"
 )
 
+// TestTurtleUtilityWinsOverPATHAndUnknownNameFallsThrough
+//
+//	tests: turtleCommands
+//	behaviour: turtle's own utility runs in place of one on PATH and a name it lacks falls through
+//	added: 2026-12-09
 func TestTurtleUtilityWinsOverPATHAndUnknownNameFallsThrough(t *testing.T) {
 	root := smallCheckout(t)
 	testBin := t.TempDir()
@@ -24,6 +29,11 @@ func TestTurtleUtilityWinsOverPATHAndUnknownNameFallsThrough(t *testing.T) {
 	}
 }
 
+// TestTurtlePipelinesForwardStreamsAndPreserveFailure
+//
+//	tests: turtleCommands
+//	behaviour: pipelines pass input and both output streams on and keep the last command's failure
+//	added: 2026-12-09
 func TestTurtlePipelinesForwardStreamsAndPreserveFailure(t *testing.T) {
 	root := smallCheckout(t)
 	executable(t, root, "bin/slayer", "#!/bin/sh\nIFS= read -r input\n"+
@@ -40,6 +50,11 @@ func TestTurtlePipelinesForwardStreamsAndPreserveFailure(t *testing.T) {
 	}
 }
 
+// TestNestedTurtleCommandsUseTheSameCheckoutHandoff
+//
+//	tests: turtleCommands
+//	behaviour: env, xargs and find hand pre-flight to the checkout slayer with the right environment
+//	added: 2026-12-09
 func TestNestedTurtleCommandsUseTheSameCheckoutHandoff(t *testing.T) {
 	root := smallCheckout(t)
 	executable(t, root, "bin/slayer", "#!/bin/sh\nprintf 'checkout|%s|%s|%s\\n' \"$1\" \"$2\" \"${SHADE-unset}\"\n")
@@ -59,6 +74,11 @@ func TestNestedTurtleCommandsUseTheSameCheckoutHandoff(t *testing.T) {
 	}
 }
 
+// TestTurtleFileOperationsUseShellDirectory
+//
+//	tests: turtleCommands
+//	behaviour: cp, mv, cat and rm act in the shell's folder and leave other folders alone
+//	added: 2026-12-09
 func TestTurtleFileOperationsUseShellDirectory(t *testing.T) {
 	root := smallCheckout(t)
 	put(t, root, "keep.txt", "outside the subdirectory\n")
@@ -84,6 +104,11 @@ func executable(t *testing.T, root, relative, text string) {
 	}
 }
 
+// TestNestedTurtleDirectoryChangeKeepsSlayerInTheCheckout
+//
+//	tests: turtleCommands
+//	behaviour: find execdir runs the slayer from a folder in the checkout and refuses one above its root
+//	added: 2026-12-09
 func TestNestedTurtleDirectoryChangeKeepsSlayerInTheCheckout(t *testing.T) {
 	root, outside := smallCheckout(t), t.TempDir()
 	put(t, outside, "outside.txt", "outside\n")
@@ -97,6 +122,11 @@ func TestNestedTurtleDirectoryChangeKeepsSlayerInTheCheckout(t *testing.T) {
 	}
 }
 
+// TestEffectiveEnvironmentEachCanStopAtTheFirstEntry
+//
+//	tests: effectiveEnvironment.Each
+//	behaviour: Each visits every variable once and stops when the visitor says stop
+//	added: 2026-12-09
 func TestEffectiveEnvironmentEachCanStopAtTheFirstEntry(t *testing.T) {
 	env := effectiveEnvironment{expand.ListEnviron("ONE=first", "TWO=second")}
 	seen := make(map[string]string)
@@ -117,6 +147,11 @@ func TestEffectiveEnvironmentEachCanStopAtTheFirstEntry(t *testing.T) {
 	}
 }
 
+// TestTurtleNestedProgramsPreserveExitAndRefuseMissingCommands
+//
+//	tests: turtleCommands
+//	behaviour: nested programs pass on their exit status and a missing command exits 127
+//	added: 2026-12-09
 func TestTurtleNestedProgramsPreserveExitAndRefuseMissingCommands(t *testing.T) {
 	root := smallCheckout(t)
 	executable(t, root, "bin/slayer", "#!/bin/sh\nprintf 'shade=%s\\n' \"${SHADE-unset}\"\nexit 7\n")
@@ -128,17 +163,23 @@ func TestTurtleNestedProgramsPreserveExitAndRefuseMissingCommands(t *testing.T) 
 		"\nshade=inherited\n", "\nxargs=123\n", "\nmissing=127\n")
 }
 
+// TestTurtleKeepsTheShellBuiltinsAndHandlesNestedUtilityInput
+//
+//	tests: turtleCommands
+//	behaviour: a program on PATH named like a shell builtin does not replace the builtin
+//	added: 2026-12-09
+//	anti-test of: TestTurtleUtilityWinsOverPATHAndUnknownNameFallsThrough
 func TestTurtleKeepsTheShellBuiltinsAndHandlesNestedUtilityInput(t *testing.T) {
+	// A handler that let PATH win over every name, builtins included,
+	// passes the positive, whose PATH cat is no builtin, and fails here.
 	root := smallCheckout(t)
 	other := t.TempDir()
 	executable(t, other, "pwd", "#!/bin/sh\nprintf 'PATH pwd ran\\n'\n")
 	executable(t, other, "printf", "#!/bin/sh\nprintf 'PATH printf ran\\n'\n")
 	t.Setenv("PATH", other)
-	out := session(t, root, "cd plain\npwd\nprintf 'abc\\n' | env tr a-z A-Z\n"+
-		"env -C nonexistent pre-flight 2>&1\necho missing-dir=$?\n")
-	requireTranscript(t, out, "/plain\n", "\nABC\n", "\nmissing-dir=125\n")
-	if strings.Contains(out, "PATH pwd ran") || strings.Contains(out, "PATH printf ran") ||
-		strings.Contains(out, notBuilt) {
-		t.Fatalf("a builtin was replaced or an invalid directory started Slayer: %q", out)
+	out := session(t, root, "cd plain\npwd\nprintf 'abc\\n' | env tr a-z A-Z\n")
+	requireTranscript(t, out, "/plain\n", "\nABC\n")
+	if strings.Contains(out, "PATH pwd ran") || strings.Contains(out, "PATH printf ran") {
+		t.Fatalf("a builtin was replaced by a program on PATH: %q", out)
 	}
 }

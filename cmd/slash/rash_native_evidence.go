@@ -58,8 +58,20 @@ type nativeCameraView struct {
 	Wide   float64   `json:"film_wide_degrees,omitempty"`
 }
 
-// discoverNativeEvidence collects usable local scenes and constructor evidence for native composition.
-func discoverNativeEvidence(ctx context.Context, checkout, configuredSets string) ([]nativeEvidence, error) {
+// nativeVehicleFolder is where the manufactory module keeps its built-in
+// vehicle sources, below the module's own folder.
+var nativeVehicleFolder = filepath.Join("manufacture", "vehicles")
+
+// discoverNativeEvidence collects usable local scenes and constructor
+// evidence for native composition. The built-in vehicles are found in the
+// manufactory module the checkout requires, wherever the go command
+// says that module is, and not at a fixed place in the checkout.
+func discoverNativeEvidence(ctx context.Context, checkout string,
+	lookup *manufactoryLookup, configuredSets string) ([]nativeEvidence, error) {
+	manufactoryDirectory, err := lookup.where()
+	if err != nil {
+		return nil, err
+	}
 	kinds := manufacture.KindOwners()
 	for name, owner := range set.SpeciesOwners() {
 		if _, found := kinds[name]; !found {
@@ -77,7 +89,7 @@ func discoverNativeEvidence(ctx context.Context, checkout, configuredSets string
 		{filepath.Join(checkout, "sets"), "shipped"},
 		{filepath.Join(checkout, "set", testdataFolder), "examples"},
 		{filepath.Join(checkout, "session", testdataFolder), "staged-examples"},
-		{filepath.Join(checkout, "manufactory", "manufacture", "vehicles"), "built-in-vehicle"},
+		{filepath.Join(manufactoryDirectory, nativeVehicleFolder), "built-in-vehicle"},
 		{configuredSets, "authored"},
 	} {
 		entries, err := nativeCollection(ctx, collection.root, collection.name, kinds)

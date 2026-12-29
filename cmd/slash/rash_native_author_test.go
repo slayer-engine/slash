@@ -20,13 +20,19 @@ import (
 	"mvdan.cc/sh/v3/interp"
 )
 
+// TestNativeDiscoveryRanksUnrelatedKindsAndAuthoredLandmarks
+//
+//	tests: discoverNativeEvidence, shortlistNative, nativePromptEvidence
+//	behaviour: a brief names real constructors and an authored set whose landmarks reach the prompt
+//	added: 2026-12-09
 func TestNativeDiscoveryRanksUnrelatedKindsAndAuthoredLandmarks(t *testing.T) {
 	project, collection := t.TempDir(), t.TempDir()
+	lookup, _ := manufactoryBeside(t, nil)
 	put(t, collection, "bad.yaml", "unrelated: true\n")
 	clay := string(sets.ClayBall())
 	put(t, collection, "stone/ragged-mesa.yaml", strings.Replace(clay, "name: clay ball", "name: Ragged Mesa", 1))
 	put(t, collection, "stone/ragged-mesa.native.yaml", "summary: Dry canyon rim\ntags: [sandstone, cliff]\nplacement_notes: Place subjects near the cairn.\nlandmarks: [{name: cairn, east: 2, north: -1, up: 0}]\n")
-	cards, err := discoverNativeEvidence(t.Context(), project, collection)
+	cards, err := discoverNativeEvidence(t.Context(), project, lookup, collection)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +63,11 @@ func TestNativeDiscoveryRanksUnrelatedKindsAndAuthoredLandmarks(t *testing.T) {
 	}
 }
 
+// TestNativeSketchChoosesThenLaysOutUsingTwoBoundedLocalModels
+//
+//	tests: shell.sketchNativeStudy, shell.prepareNativeSketch, layoutNativeGroups, saveNativeSketch
+//	behaviour: a planner picks the subjects and a layout model places them in groups into a saved set
+//	added: 2026-12-09
 func TestNativeSketchChoosesThenLaysOutUsingTwoBoundedLocalModels(t *testing.T) {
 	root, collection, renders := smallCheckout(t), t.TempDir(), t.TempDir()
 	put(t, root, setSchemaFile, string(set.EcosystemV2Schema()))
@@ -139,7 +150,8 @@ func TestNativeSketchChoosesThenLaysOutUsingTwoBoundedLocalModels(t *testing.T) 
 	t.Setenv("SLAYER_QUEUE", "")
 	var out, notices bytes.Buffer
 	destination := interp.HandlerContext{Dir: root, Stdout: &out, Stderr: &notices}
-	inside := &shell{root: root, nativeModelCall: askNativeModel}
+	lookup, _ := manufactoryBeside(t, nil)
+	inside := &shell{root: root, nativeModelCall: askNativeModel, manufactory: lookup}
 	for _, bypass := range []struct {
 		provider rashProvider
 		asked    request
@@ -213,7 +225,15 @@ func TestNativeSketchChoosesThenLaysOutUsingTwoBoundedLocalModels(t *testing.T) 
 	}
 }
 
+// TestNativeSelectionAndLayoutRefuseInventedCriteria
+//
+//	tests: readNativeSelection, applyNativeLayout
+//	behaviour: an unsupported feature, camera, asset or option, and a renamed layout, are all refused
+//	added: 2026-12-09
+//	anti-test of: TestNativeSketchChoosesThenLaysOutUsingTwoBoundedLocalModels
 func TestNativeSelectionAndLayoutRefuseInventedCriteria(t *testing.T) {
+	// A broken implementation that accepts any model reply passes the
+	// sketch test, whose replies are all valid, and fails here.
 	cards := []nativeEvidence{
 		{ID: "islet", Kind: nativeSet, Cameras: []string{"front"}},
 		{ID: "pebble", Kind: nativeConstructor, Name: "pebble"},
@@ -239,6 +259,11 @@ func TestNativeSelectionAndLayoutRefuseInventedCriteria(t *testing.T) {
 	}
 }
 
+// TestNativeModelFinalRejectsTruncationAndUnusedReasoning
+//
+//	tests: nativeFinalText
+//	behaviour: a length stop and a reply of reasoning only are refused with a finish reason
+//	added: 2026-12-09
 func TestNativeModelFinalRejectsTruncationAndUnusedReasoning(t *testing.T) {
 	for _, wire := range []string{
 		`{"choices":[{"finish_reason":"length","message":{"content":"{\"environment\":"}}]}`,
@@ -253,6 +278,11 @@ func TestNativeModelFinalRejectsTruncationAndUnusedReasoning(t *testing.T) {
 	}
 }
 
+// TestNativeOllamaLayoutSendsSchemaAndCapsOutput
+//
+//	tests: nativeModelTarget, nativeLayoutFormat, chatRequest
+//	behaviour: an Ollama layout request carries the name enum, the token cap and no thinking
+//	added: 2026-12-09
 func TestNativeOllamaLayoutSendsSchemaAndCapsOutput(t *testing.T) {
 	target, err := nativeModelTarget("http://127.0.0.1:11434", "layout-fixture", 100)
 	if err != nil {
@@ -266,6 +296,11 @@ func TestNativeOllamaLayoutSendsSchemaAndCapsOutput(t *testing.T) {
 	}
 }
 
+// TestNativeOllamaFallsBackOnceOnStructuredUnavailable
+//
+//	tests: checkedNativeReply, nativeLayoutExample
+//	behaviour: a server that refuses structured output is asked once more in plain chat, keeping the repair
+//	added: 2026-12-09
 func TestNativeOllamaFallsBackOnceOnStructuredUnavailable(t *testing.T) {
 	var structured, ordinary atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
@@ -325,6 +360,11 @@ func TestNativeOllamaFallsBackOnceOnStructuredUnavailable(t *testing.T) {
 	}
 }
 
+// TestAutoNativePlanningRequiresGroundedSubjectsAndWorld
+//
+//	tests: nativeShortlist.canPlan
+//	behaviour: a long brief, or one with no compatible set, is left to ordinary authoring
+//	added: 2026-12-09
 func TestAutoNativePlanningRequiresGroundedSubjectsAndWorld(t *testing.T) {
 	list := nativeShortlist{Load: nativeLoad{High: true}, Evidence: []nativeEvidence{{Kind: nativeSet}}}
 	if list.canPlan() {

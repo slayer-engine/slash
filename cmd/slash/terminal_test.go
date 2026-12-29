@@ -9,6 +9,13 @@ import (
 	"github.com/creack/pty"
 )
 
+// TestTerminalRunsThemedInput
+//
+//	tests: keep, shellTheme.terminalPainter
+//	behaviour: at a terminal a ground theme styles the whole prompt as one and exit ends the shell
+//	added: 2026-12-09
+//	anti-test of: TestThemeDoesNotColourAScript
+//
 // TestTerminalRunsThemedInput runs the shell as a process at a terminal,
 // with a ground theme: the prompt is the one style, and exit ends it.
 func TestTerminalRunsThemedInput(t *testing.T) {
@@ -19,6 +26,12 @@ func TestTerminalRunsThemedInput(t *testing.T) {
 	session.finish(t, "exit\r")
 }
 
+// TestAShellThatIsNotAtStandardInputIsAScript
+//
+//	tests: keep, terminalOf
+//	behaviour: a terminal that is not standard input is read as a script and each line is echoed
+//	added: 2026-12-09
+//
 // TestAShellThatIsNotAtStandardInputIsAScript: a terminal that is not the
 // process's own standard input is not read with the line editor, which
 // reads standard input, but as the lines of a script.
@@ -60,6 +73,11 @@ func terminalPair(t *testing.T) (*os.File, *os.File) {
 	return master, slave
 }
 
+// TestProcessHandsTheToolStatusToTheExitFunction
+//
+//	tests: main
+//	behaviour: a run the tool refuses hands its failing status to the exit function exactly once
+//	added: 2026-12-09
 func TestProcessHandsTheToolStatusToTheExitFunction(t *testing.T) {
 	t.Chdir(smallCheckout(t))
 	savedArgs, savedExit := os.Args, exitProcess
@@ -71,7 +89,6 @@ func TestProcessHandsTheToolStatusToTheExitFunction(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"dry run", []string{"slash", "shell", "--dry-run"}, 0},
 		{"extra argument", []string{"slash", "shell", "extra"}, 1},
 	} {
 		t.Run(entry.name, func(t *testing.T) {

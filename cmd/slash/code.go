@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,6 +55,10 @@ type codeTask struct {
 	action string
 	pkg    string
 	target string
+	// starter starts Game.
+	starter CodeGame
+	// scratch is the folder coverage profiles are made in.
+	scratch string
 }
 
 // code shows the command guide or runs a validated code task.
@@ -81,7 +86,8 @@ func (work workflow) code(call pzm.Call) error {
 func parseCodeTask(work workflow, call pzm.Call) (codeTask, error) {
 	args := call.Args()
 	action, rest := args[0], args[1:]
-	task := codeTask{workflow: work, call: call, action: action}
+	task := codeTask{workflow: work, call: call, action: action,
+		starter: codeGame, scratch: os.TempDir()}
 
 	switch action {
 	case "packages":

@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -182,11 +180,11 @@ func (chat rashSession) saveLandscape(brief string, scene []byte, plan landscape
 		Reply string        `json:"raw_reply"`
 		Plan  landscapePlan `json:"plan"`
 	}{chat.target.model, reply, plan}
-	raw, err := json.MarshalIndent(receipt, "", "  ")
+	raw, err := receiptDisk.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "landscape-plan.json"), append(raw, '\n'), fileMode); err != nil {
+	if err := receiptDisk.WriteFile(filepath.Join(filepath.Dir(path), "landscape-plan.json"), append(raw, '\n'), fileMode); err != nil {
 		return err
 	}
 	chat.say(plan.Cannot)

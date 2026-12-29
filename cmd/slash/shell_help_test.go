@@ -5,6 +5,11 @@ import (
 	"testing"
 )
 
+// TestSlashArtistHelpAtTheOuterTerminal
+//
+//	tests: shell.workflowHelp, shell.loop
+//	behaviour: at a terminal help and ? print the guide for making a scene and help cd still works
+//	added: 2026-12-09
 func TestSlashArtistHelpAtTheOuterTerminal(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	term := inTerminal(t, smallCheckout(t), "shell")
@@ -25,6 +30,12 @@ func TestSlashArtistHelpAtTheOuterTerminal(t *testing.T) {
 	term.finish(t, "exit\r")
 }
 
+// TestSlashHelpInAScriptStaysWithTheShell
+//
+//	tests: shell.workflowHelp, shell.loop
+//	behaviour: in a script help is the shell's own and the guide for making a scene is not printed
+//	added: 2026-12-09
+//	anti-test of: TestSlashArtistHelpAtTheOuterTerminal
 func TestSlashHelpInAScriptStaysWithTheShell(t *testing.T) {
 	text := session(t, smallCheckout(t), "help\nhelp cd\n")
 	wants(t, text, "These shell commands are defined internally.",

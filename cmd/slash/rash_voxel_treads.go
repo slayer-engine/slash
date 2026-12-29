@@ -70,10 +70,8 @@ func readVoxelTreads(reply string) ([]byte, vox.File, error) {
 		treads = append(treads, tread)
 	}
 	spec := carveVoxelTreads(treads, *plan.Width, length, height, axis, reverse)
-	native, err := yaml.Marshal(spec)
-	if err != nil {
-		return nil, vox.File{}, err
-	}
+	// The spec is checked integers and shapes, which always marshal.
+	native, _ := yaml.Marshal(spec)
 	return readVoxelDesign(string(native))
 }
 

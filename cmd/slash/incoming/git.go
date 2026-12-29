@@ -21,6 +21,9 @@ type Git interface {
 	// Remotes is the names of the checkout's remotes. It fails when the
 	// directory is not a git checkout.
 	Remotes(ctx context.Context) ([]string, error)
+	// RemoteList is what `git remote -v` prints: every remote's name and
+	// the addresses it fetches from and pushes to, one to a line.
+	RemoteList(ctx context.Context) (string, error)
 	// Upstream is the short name of the current branch's upstream, such
 	// as origin/main. It fails when the branch has none.
 	Upstream(ctx context.Context) (string, error)
@@ -109,6 +112,11 @@ func (here runner) text(ctx context.Context, args ...string) (string,
 func (here runner) Remotes(ctx context.Context) ([]string, error) {
 	out, err := here.text(ctx, "remote")
 	return strings.Fields(out), err
+}
+
+// RemoteList is the trimmed output of `git remote -v`.
+func (here runner) RemoteList(ctx context.Context) (string, error) {
+	return here.text(ctx, "remote", "-v")
 }
 
 // Upstream is what the current branch's @{upstream} is.

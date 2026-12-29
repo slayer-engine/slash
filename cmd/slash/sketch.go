@@ -45,7 +45,7 @@ func sketchOf(made set.Set, kind, seed string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	grown, err := manufacture.Make(*row, manufacture.Sow(number))
+	grown, err := kindMaker.Make(*row, number)
 	if err != nil {
 		return nil, errors.New("refused: " + err.Error())
 	}

@@ -10,6 +10,58 @@ import (
 	"testing"
 )
 
+// TestAMotorWordedLikeAnEngineGetsAnExplanationNotASpecimen
+//
+//	tests: gadgetCatalogSelection
+//	behaviour: radial, rotary and electric motor asks are claimed with a note and open no specimen
+//	added: 2026-12-11
+func TestAMotorWordedLikeAnEngineGetsAnExplanationNotASpecimen(t *testing.T) {
+	for _, one := range []struct{ words, note string }{
+		{"show me a radial motor", "no verified radial motor specimen"},
+		{"an electric motor", "no verified standalone electric motor"},
+	} {
+		choice, err := gadgetCatalogSelection(one.words)
+		if err != nil || !choice.claimed || choice.chosen.ID != "" || !strings.Contains(choice.note, one.note) {
+			t.Errorf("%q gave %+v, %v", one.words, choice, err)
+		}
+	}
+}
+
+// TestAnEngineWordOpensItsSpecimenWithNoExplanation
+//
+//	tests: gadgetCatalogSelection
+//	behaviour: a radial engine ask chooses the Shvetsov specimen and carries no note
+//	added: 2026-12-11
+//	anti-test of: TestAMotorWordedLikeAnEngineGetsAnExplanationNotASpecimen
+func TestAnEngineWordOpensItsSpecimenWithNoExplanation(t *testing.T) {
+	// A catalogue that explained every ask passes the motor test and fails here.
+	choice, err := gadgetCatalogSelection("show me a radial engine")
+	if err != nil || choice.chosen.ID != "shvetsov-ash-73tk-power-unit" || choice.note != "" {
+		t.Fatalf("got %+v, %v", choice, err)
+	}
+}
+
+// TestAWordThatNamesNoSpecimenOrFamilyIsNotClaimed
+//
+//	tests: gadgetCatalogSelection
+//	behaviour: a volcano and a listing of volcanoes match nothing and are left unclaimed
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueResolvesExactNamesAndSeparatesFamilies
+func TestAWordThatNamesNoSpecimenOrFamilyIsNotClaimed(t *testing.T) {
+	// A catalogue that claimed every ask passes the resolving test and fails here.
+	for _, words := range []string{"a volcano", "list volcanoes"} {
+		choice, err := gadgetCatalogSelection(words)
+		if err != nil || choice.claimed || choice.chosen.ID != "" || len(choice.choices) != 0 {
+			t.Errorf("%q gave %+v, %v", words, choice, err)
+		}
+	}
+}
+
+// TestNativeGadgetCatalogueResolvesExactNamesAndSeparatesFamilies
+//
+//	tests: gadgetCatalogSelection, catalogueFamilyMembers
+//	behaviour: exact names choose one specimen and family words list their members in order
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueResolvesExactNamesAndSeparatesFamilies(t *testing.T) {
 	for _, one := range []struct{ words, id string }{
 		{"Show me a radial engine", "shvetsov-ash-73tk-power-unit"},
@@ -61,8 +113,31 @@ func TestNativeGadgetCatalogueResolvesExactNamesAndSeparatesFamilies(t *testing.
 	}
 }
 
+// TestAFamilyListingRefusesAProfileTheInventoryLacks
+//
+//	tests: catalogueFamilyMembers
+//	behaviour: a family naming an id the shipped inventory does not hold is refused by that id
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueClassifiesEveryShippedProfileOnce
+func TestAFamilyListingRefusesAProfileTheInventoryLacks(t *testing.T) {
+	// A listing that skipped unknown ids passes the classification test and
+	// fails here.
+	items, err := gadgetInventory.Specimens()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalogueFamilyMembers(items, []string{"no-such-profile"}); err == nil || !strings.Contains(err.Error(), "no-such-profile") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// TestNativeGadgetCatalogueClassifiesEveryShippedProfileOnce
+//
+//	tests: gadgetCatalogSelection
+//	behaviour: every shipped profile is in exactly one primary family and the full list holds them all
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueClassifiesEveryShippedProfileOnce(t *testing.T) {
-	items, err := gadgetInventory()
+	items, err := gadgetInventory.Specimens()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,6 +170,29 @@ func TestNativeGadgetCatalogueClassifiesEveryShippedProfileOnce(t *testing.T) {
 		len(gadgetFamilies["nuclear"]), len(gadgetFamilies["rocket"]), len(gadgetFamilies["other"]))
 }
 
+// TestACheckoutThatCannotBeInspectedRefusesTheAuthoredSpecimen
+//
+//	tests: saveCatalogueSpecimen
+//	behaviour: a checkout that is a file, not a folder, is refused instead of falling back to the bundle
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueStagesAuthoredAndEmbeddedProfiles
+func TestACheckoutThatCannotBeInspectedRefusesTheAuthoredSpecimen(t *testing.T) {
+	// A saver that fell back to the bundle on any stat failure passes the
+	// staging test and fails here.
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saveCatalogueSpecimen(file, t.TempDir(), "words", gadgetSpecimen{ID: "nissan-l28e"}); err == nil {
+		t.Fatal("a checkout that is a file was accepted")
+	}
+}
+
+// TestNativeGadgetCatalogueStagesAuthoredAndEmbeddedProfiles
+//
+//	tests: saveCatalogueSpecimen
+//	behaviour: a specimen is staged from the checkout's authored set or from the bundle with its provenance
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueStagesAuthoredAndEmbeddedProfiles(t *testing.T) {
 	checkout := realRoot(t)
 	for _, one := range []struct {
@@ -136,8 +234,27 @@ func TestNativeGadgetCatalogueStagesAuthoredAndEmbeddedProfiles(t *testing.T) {
 	}
 }
 
+// TestAProfileThatIsNotInTheBundleIsRefused
+//
+//	tests: readGadgetProfile
+//	behaviour: a specimen whose profile file is not bundled is refused
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueUsesOnlyReadableShippedProfiles
+func TestAProfileThatIsNotInTheBundleIsRefused(t *testing.T) {
+	// A reader that gave an empty profile for a missing file passes the
+	// shipped profiles test and fails here.
+	if _, _, err := readGadgetProfile(gadgetSpecimen{Title: "none", file: "propulsion/absent.yaml"}); err == nil {
+		t.Fatal("a missing profile was read")
+	}
+}
+
+// TestNativeGadgetCatalogueUsesOnlyReadableShippedProfiles
+//
+//	tests: readGadgetProfile
+//	behaviour: every shipped specimen's profile opens through the native reader with checked bounds
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueUsesOnlyReadableShippedProfiles(t *testing.T) {
-	items, err := gadgetInventory()
+	items, err := gadgetInventory.Specimens()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,6 +266,28 @@ func TestNativeGadgetCatalogueUsesOnlyReadableShippedProfiles(t *testing.T) {
 	t.Logf("checked %d shipped propulsion profiles", len(items))
 }
 
+// TestAnExactReplyWithNoSketchStarterOnlySaysHowToOpenIt
+//
+//	tests: rashLoop.gadgetCatalogueCommand
+//	behaviour: with no way to start a sketch, an exact specimen name says to open a new sketch
+//	added: 2026-12-11
+//	anti-test of: TestNativeGadgetCatalogueOpensAnExactReplyFromAnActiveScene
+func TestAnExactReplyWithNoSketchStarterOnlySaysHowToOpenIt(t *testing.T) {
+	// A shell that opened a scene it could not start passes the opening test
+	// and fails here.
+	rig := newRig(t)
+	rig.loop.command(t.Context(), "Mazda 13B")
+	wants(t, rig.out.String(), "Open a new local sketch to load that authored specimen.")
+	if rig.loop.folder != rig.folder {
+		t.Fatal("the working scene changed")
+	}
+}
+
+// TestNativeGadgetCatalogueOpensAnExactReplyFromAnActiveScene
+//
+//	tests: rashLoop.gadgetCatalogueCommand
+//	behaviour: a family query only lists, and an exact name opens a new working scene
+//	added: 2026-12-11
 func TestNativeGadgetCatalogueOpensAnExactReplyFromAnActiveScene(t *testing.T) {
 	rig, next := newRig(t), newRig(t)
 	var requested []string

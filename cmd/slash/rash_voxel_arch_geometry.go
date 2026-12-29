@@ -53,11 +53,10 @@ func compileVoxelArch(design voxelArchDesign) ([]byte, vox.File, error) {
 		x0, x1 := archCourse(left, right, row, rise)
 		spec.Ops = append(spec.Ops, carve.Op{Carve: box(x0, x1, straight+row, straight+row+1)})
 	}
-	data, err := yaml.Marshal(spec)
-	if err != nil {
-		return nil, vox.File{}, err
-	}
-	checked, err := carve.Read(data)
+	// The spec is plain numbers and shapes built from a checked design,
+	// which always marshal.
+	data, _ := yaml.Marshal(spec)
+	checked, err := voxelSpecs.Read(data)
 	if err != nil {
 		return nil, vox.File{}, err
 	}

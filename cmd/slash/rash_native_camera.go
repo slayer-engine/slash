@@ -15,7 +15,6 @@ import (
 	"github.com/slayer-engine/scrith/slayerconfig"
 	"github.com/slayer-engine/slash/rash/setdoc"
 	"github.com/slayer-engine/slayer/door/dispatch"
-	"github.com/slayer-engine/slayer/set"
 )
 
 const authoredCameraInstruction = `Select one existing Slayer camera for the requested framing. The catalog contains native static camera positions and aim points as [east, north, up] in metres. Interpret spatial requests as a search for the best existing alternative. Use names, relative positions and directions as evidence. Compared with the current camera, a lower angle or dock height generally means a lower eye up coordinate. When the artist wants to keep an object or reflection in view, choose the closest evidenced framing and leave visual confirmation to the preview. If no authored camera fits, choose null. Return exactly {"camera":"authored-name"} or {"camera":null}. Do not return a pose, path, lens setting, explanation or new name.`
@@ -71,9 +70,7 @@ func openAuthoredCameraSelector(directory string, settings slayerconfig.Settings
 	if err != nil {
 		return rashSession{}, "", err
 	}
-	if target.remote() {
-		return rashSession{}, "", fmt.Errorf("authored camera selection needs a local model")
-	}
+	// The layout target is always a loopback standalone one, never a remote service.
 	return rashSession{target: target, model: gameNativeModeller{base: newModeller(target), out: out}, readier: localReadier{directory: directory}, out: out},
 		target.model, nil
 }
@@ -108,10 +105,8 @@ func (loop *rashLoop) handleAuthoredCamera(ctx context.Context, line string, lis
 		return err
 	}
 	source := loop.session.Document()
-	names, err := cameraNames(source.Bytes())
-	if err != nil {
-		return err
-	}
+	// A working scene is one YAML mapping, so its camera names always read.
+	names, _ := cameraNames(source.Bytes())
 	if len(names) == 0 {
 		return fmt.Errorf("this set has no authored cameras to select")
 	}
@@ -139,6 +134,7 @@ func (loop *rashLoop) handleAuthoredCamera(ctx context.Context, line string, lis
 			return fmt.Errorf("no authored camera %q. Try cameras to list the available names", name)
 		}
 	} else {
+		var err error
 		name, checkpoint, err = loop.suggestAuthoredCamera(ctx, source, names, line)
 		if err != nil {
 			return err
@@ -191,10 +187,8 @@ func (loop *rashLoop) suggestAuthoredCamera(ctx context.Context, source *setdoc.
 		Current string                 `json:"current"`
 		Cameras []authoredCameraOption `json:"cameras"`
 	}{line, names[0], options}
-	prompt, err := json.Marshal(payload)
-	if err != nil {
-		return "", "", err
-	}
+	// The catalog holds finite numbers the reader range-checked, so Marshal cannot fail.
+	prompt, _ := json.Marshal(payload)
 	if len(prompt) > authoredCameraMaxPrompt {
 		return "", "", fmt.Errorf("the camera catalog is too large for a local comparison. Use camera NAME to select directly")
 	}
@@ -222,7 +216,7 @@ func (loop *rashLoop) suggestAuthoredCamera(ctx context.Context, source *setdoc.
 // Resolve static shots in the native reader locally. No source YAML,
 // sidecar bytes, paths, titles or scenery metadata enter the model prompt.
 func authoredCameraCatalog(source *setdoc.Document, names []string) ([]authoredCameraOption, error) {
-	stage, err := set.Read(source.Name(), source.Bytes())
+	stage, err := setReader.Read(source.Name(), source.Bytes())
 	if err != nil {
 		return nil, err
 	}

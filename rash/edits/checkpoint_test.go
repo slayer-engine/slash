@@ -10,6 +10,11 @@ import (
 // otherCheckpoint is a checkpoint name that is not the fixture's.
 const otherCheckpoint = "bonsai@2"
 
+// TestCheckpointNamesWhatAnswered
+//
+//	tests: Session.Ask, Turn.Checkpoint
+//	behaviour: a turn names the checkpoint its reply came from
+//	added: 2026-12-09
 func TestCheckpointNamesWhatAnswered(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)
@@ -20,6 +25,12 @@ func TestCheckpointNamesWhatAnswered(t *testing.T) {
 	}
 }
 
+// TestCheckpointIsTheRepliesAndNotAFixedName
+//
+//	tests: Session.Ask, Turn.Checkpoint
+//	behaviour: a reply from another checkpoint gives a turn that names that other checkpoint
+//	added: 2026-12-09
+//	anti-test of: TestCheckpointNamesWhatAnswered
 func TestCheckpointIsTheRepliesAndNotAFixedName(t *testing.T) {
 	rig := newFixture(t)
 	first := document(t, firstScene)

@@ -30,6 +30,7 @@ func (inside *shell) taxaOnce(here interp.HandlerContext, taxa *taxaView, args [
 			return fail(here, "usage: taxa search TERM")
 		}
 		term := strings.ToLower(strings.Join(args[2:], " "))
+		taxa.lookup.tell(here.Stderr)
 		found := taxa.paths(term)
 		if len(found) == 0 {
 			_, err := fmt.Fprintf(here.Stdout, "No constructors match %q.\n", strings.Join(args[2:], " "))
@@ -51,7 +52,8 @@ func (inside *shell) taxaOnce(here interp.HandlerContext, taxa *taxaView, args [
 // paths finds matching constructors in taxon folders with Go source.
 func (taxa *taxaView) paths(term string) []string {
 	return taxa.matchingPaths(term, func(folder string) bool {
-		return hasGoFiles(path.Join(taxa.root, folder))
+		_, place := taxa.resolveDir(folder)
+		return hasGoFiles(place)
 	})
 }
 
